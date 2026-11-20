@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MotoDiag OBD</title>
+<meta name="theme-color" content="#0f1720">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img src="icons/icon.svg" alt="" width="28" height="28"> MotoDiag</div>
+  <div id="estado" class="pill off">Sin conectar</div>
+</header>
+
+<main>
+  <!-- CONECTAR -->
+  <section id="tab-conectar" class="tab active">
+    <h1>Conectar con la moto</h1>
+    <p class="muted">Enchufa el lector en la toma de diagnóstico, pon el contacto y elige cómo está conectado.</p>
+    <div class="grid2">
+      <button class="big" data-con="ble"><span class="ico">📶</span>Bluetooth BLE<small>Lectores 4.0 (Vgate, Veepeak, OBDLink CX…)</small></button>
+      <button class="big" data-con="bt"><span class="ico">🔵</span>Bluetooth clásico<small>ELM327 normal, emparejado antes en el sistema</small></button>
+      <button class="big" data-con="usb"><span class="ico">🔌</span>Cable USB<small>Cable OBD con conexión USB</small></button>
+      <button class="big ghost" data-con="demo"><span class="ico">🧪</span>Modo demostración<small>Moto simulada para probar la app</small></button>
+    </div>
+    <details class="card">
+      <summary>Ajustes de conexión</summary>
+      <label>Protocolo
+        <select id="cfg-proto">
+          <option value="0">Automático (recomendado)</option>
+          <option value="5">ISO 14230 KWP rápido (K-Line, muchas motos)</option>
+          <option value="4">ISO 14230 KWP lento (K-Line)</option>
+          <option value="3">ISO 9141-2 (K-Line)</option>
+          <option value="6">CAN 11 bit 500 kbps</option>
+          <option value="8">CAN 11 bit 250 kbps</option>
+        </select>
+      </label>
+      <label>Velocidad del cable USB
+        <select id="cfg-baud">
+          <option>38400</option><option>9600</option><option>115200</option><option>230400</option><option>500000</option>
+        </select>
+      </label>
+      <label>Refresco de datos en vivo (ms)
+        <input id="cfg-poll" type="number" min="100" step="100" value="300">
+      </label>
+    </details>
+    <div id="compat" class="card small"></div>
+    <div id="info-con" class="card hidden"></div>
+    <button id="btn-desconectar" class="danger hidden">Desconectar</button>
+  </section>
+
+  <!-- AVERÍAS -->
+  <section id="tab-averias" class="tab">
+    <h1>Averías</h1>
+    <div class="row">
+      <button id="btn-leer" class="primary">Leer averías</button>
+      <button id="btn-borrar" class="danger">Borrar averías</button>
+    </div>
+    <div id="mil" class="card hidden"></div>
+    <div id="lista-dtc"></div>
+    <p class="muted small">Borrar apaga el testigo, pero si la avería sigue, volverá a aparecer. Anota los códigos antes de borrar.</p>
+  </section>
+
+  <!-- EN VIVO -->
+  <section id="tab-vivo" class="tab">
+    <h1>Datos en vivo</h1>
+    <div class="row">
+      <button id="btn-vivo" class="primary">▶ Empezar</button>
+      <button id="btn-grabar">● Grabar</button>
+      <button id="btn-csv" disabled>Descargar CSV</button>
+    </div>
+    <div id="tiles" class="tiles"></div>
+    <div class="card">
+      <label>Gráfica de <select id="sel-graf"></select></label>
+      <canvas id="graf" height="160"></canvas>
+    </div>
+    <details class="card">
+      <summary>Elegir qué datos ver</summary>
+      <div id="sel-pids" class="checks"></div>
+    </details>
+  </section>
+
+  <!-- REVISIÓN -->
+  <section id="tab-revision" class="tab">
+    <h1>Revisión completa</h1>
+    <p class="muted">Como en el taller: lee todo, comprueba que los valores son normales y te da un informe.</p>
+    <p class="muted small">Mejor con el motor arrancado y caliente, la moto en el caballete y en un sitio ventilado.</p>
+    <button id="btn-revision" class="primary">Hacer revisión</button>
+    <div id="progreso" class="muted small"></div>
+    <div id="informe"></div>
+    <div class="row hidden" id="acciones-informe">
+      <button id="btn-inf-desc">Descargar informe</button>
+      <button id="btn-inf-comp">Compartir</button>
+    </div>
+  </section>
+
+  <!-- GASOLINA -->
+  <section id="tab-gasolina" class="tab">
+    <h1>Marcador de gasolina</h1>
+    <p class="muted">Averigua si el fallo del marcador es eléctrico (cables, conector, cuadro) o del sensor del depósito (boya).</p>
+    <div class="card">
+      <h2>1 · ¿Qué dice la centralita?</h2>
+      <p class="small muted">Algunas motos mandan el nivel a la centralita. En la mayoría de scooters va directo al cuadro y aquí no saldrá nada.</p>
+      <button id="btn-fuel-ecu">Comprobar</button>
+      <div id="fuel-ecu"></div>
+    </div>
+    <div class="card">
+      <h2>2 · Prueba con el polímetro</h2>
+      <div id="asistente"></div>
+    </div>
+    <p class="aviso">⚠️ Trabajas junto a gasolina: motor frío, sitio ventilado, sin fumar ni chispas. Nunca unas los cables del sensor a la batería.</p>
+  </section>
+
+  <!-- TERMINAL -->
+  <section id="tab-terminal" class="tab">
+    <h1>Terminal</h1>
+    <p class="muted small">Para usuarios avanzados: manda comandos directos al lector (AT…) o a la moto (01 0C, 03…).</p>
+    <div id="consola" class="consola"></div>
+    <form id="form-cmd" class="row">
+      <input id="cmd" placeholder="ATRV, 010C, 03…" autocomplete="off" autocapitalize="characters">
+      <button class="primary">Enviar</button>
+    </form>
+    <div class="row wrap small">
+      <button class="chip" data-cmd="ATRV">Voltaje</button>
+      <button class="chip" data-cmd="ATDP">Protocolo</button>
+      <button class="chip" data-cmd="ATI">Versión lector</button>
+      <button class="chip" data-cmd="0100">PIDs admitidos</button>
+      <button class="chip" data-cmd="0902">Nº bastidor</button>
+    </div>
+    <p class="aviso small">La app no permite reprogramar la centralita: un lector ELM327 no puede hacerlo de forma segura y un corte a mitad puede dejarla inservible.</p>
+  </section>
+
+  <!-- ACTUALIZAR -->
+  <section id="tab-actualizar" class="tab">
+    <h1>Actualizar</h1>
+    <div class="card">
+      <div class="kv"><span>Versión instalada</span><b id="ver-actual">—</b></div>
+      <div class="kv"><span>Última comprobación</span><b id="ver-check">Nunca</b></div>
+      <div id="ver-estado" class="muted"></div>
+      <div class="row">
+        <button id="btn-buscar-act" class="primary">Buscar actualizaciones</button>
+        <button id="btn-instalar-act" class="hidden primary">Instalar ahora</button>
+      </div>
+      <label class="check"><input type="checkbox" id="auto-act" checked> Buscar actualizaciones al abrir la app</label>
+    </div>
+    <div class="card">
+      <h2>Novedades</h2>
+      <div id="novedades"></div>
+    </div>
+    <details class="card">
+      <summary>Si algo va mal</summary>
+      <p class="small muted">Borra la copia guardada de la app y descarga la última versión. Tus ajustes no se pierden.</p>
+      <button id="btn-forzar" class="danger">Forzar reinstalación</button>
+    </details>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button data-tab="conectar" class="active"><span>🔗</span>Conectar</button>
+  <button data-tab="averias"><span>⚠️</span>Averías</button>
+  <button data-tab="vivo"><span>📈</span>En vivo</button>
+  <button data-tab="revision"><span>🩺</span>Revisión</button>
+  <button data-tab="gasolina"><span>⛽</span>Gasolina</button>
+  <button data-tab="terminal"><span>⌨️</span>Terminal</button>
+  <button data-tab="actualizar"><span>🔄</span>Actualizar<i id="badge-act" class="badge hidden"></i></button>
+</nav>
+
+<div id="toast" class="toast"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

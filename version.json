@@ -1,0 +1,17 @@
+{
+  "version": "1.0.0",
+  "notas": [
+    {
+      "version": "1.0.0",
+      "fecha": "20/11/2026",
+      "cambios": [
+        "Conexión por Bluetooth BLE, Bluetooth clásico y cable USB",
+        "Leer y borrar averías con su explicación en español",
+        "Datos en vivo con gráfica y grabación de trayectos (CSV)",
+        "Revisión completa con informe",
+        "Asistente para el marcador de gasolina",
+        "Terminal de comandos y pestaña de actualizar"
+      ]
+    }
+  ]
+}
