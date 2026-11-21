@@ -1,5 +1,5 @@
 // Pestaña "Actualizar": versión instalada, buscar e instalar nuevas versiones (service worker).
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.0.1';
 
 export function initUpdater({ toast, store }) {
   const $ = (s) => document.querySelector(s);

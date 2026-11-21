@@ -358,19 +358,27 @@ $('#btn-fuel-ecu').addEventListener('click', async () => {
     ${fuelCodes.length ? `<br>Averías del sensor guardadas: <b>${fuelCodes.join(', ')}</b>` : ''}</div>`;
 });
 
+// Pasos del asistente. next(a) devuelve si el paso se muestra según las respuestas anteriores.
 const FUEL_STEPS = [
-  { id: 'sintoma', q: '¿Qué hace el marcador?', o: [['fijo', 'Se queda fijo'], ['lleno', 'Siempre lleno'], ['vacio', 'Siempre vacío o parpadea'], ['baches', 'Sube y baja / falla con baches'], ['rato', 'Falla a ratos']] },
-  { id: 'cuadro', q: 'Desconecta el conector del sensor (encima del depósito) y pon el contacto. ¿El marcador se va a un extremo (normalmente vacío)?', o: [['si', 'Sí, se mueve'], ['no', 'No, no cambia nada']] },
-  { id: 'sensor', q: 'Con el conector suelto, mide con el polímetro (Ω) entre los 2 pines del sensor. Compara con poca gasolina y con el depósito lleno (o mueve la boya si la sacas). ¿Qué ves?', o: [['suave', 'Cambia de valor de forma gradual'], ['nocambia', 'Siempre el mismo valor'], ['infinito', 'Marca infinito / OL / 1'], ['salta', 'Salta o se corta en algún punto']] },
+  { id: 'sintoma', q: '¿Qué hace el marcador?', o: [['bajo', 'Siempre en reserva o más bajo'], ['lleno', 'Siempre lleno'], ['fijo', 'Se queda fijo en otro valor'], ['baches', 'Sube y baja / falla con baches'], ['rato', 'Falla a ratos']] },
+  { id: 'polimetro', q: '¿Tienes polímetro (tester)?', o: [['si', 'Sí'], ['no', 'No']] },
+  // --- sin polímetro ---
+  { id: 'llenar', show: (a) => a.polimetro === 'no', q: 'Llena el depósito. Quita el contacto, vuelve a ponerlo y espera 1 minuto (algunos marcadores digitales tardan). ¿Sube?', o: [['sube', 'Sí, ahora marca bien'], ['no', 'No, sigue igual']] },
+  { id: 'abierto', show: (a) => a.polimetro === 'no' && a.llenar === 'no', q: 'Contacto quitado: desenchufa el conector del sensor (encima del depósito). Pon el contacto. ¿Qué marca?', o: [['igual', 'Igual que siempre'], ['vacio', 'Vacío / parpadea / error'], ['lleno', 'Lleno']] },
+  { id: 'clip', show: (a) => a.polimetro === 'no' && a.abierto, q: 'Quita el contacto. Une con un clip los 2 huecos del conector del LADO DE LA MOTO (no el del depósito). Pon el contacto unos segundos. ¿Qué marca?', o: [['igual', 'Igual que antes (sin clip)'], ['vacio', 'Vacío / parpadea / error'], ['lleno', 'Lleno o sube']] },
+  { id: 'boya', show: (a) => a.polimetro === 'no' && a.clip && a.clip !== a.abierto, q: 'Opcional: saca el sensor del depósito (con poca gasolina), déjalo enchufado, pon el contacto y sube y baja la boya con la mano. ¿El marcador se mueve?', o: [['sube', 'Sí, sube al subir la boya'], ['no', 'No se mueve'], ['salto', 'No lo voy a sacar']] },
+  // --- con polímetro ---
+  { id: 'cuadro', show: (a) => a.polimetro === 'si', q: 'Desconecta el conector del sensor (encima del depósito) y pon el contacto. ¿El marcador cambia (va a un extremo o parpadea)?', o: [['si', 'Sí, cambia'], ['no', 'No, no cambia nada']] },
+  { id: 'sensor', show: (a) => a.polimetro === 'si' && a.cuadro === 'si', q: 'Con el conector suelto, mide con el polímetro (Ω) entre los 2 pines del sensor. Compara con poca gasolina y con el depósito lleno (o mueve la boya si la sacas). ¿Qué ves?', o: [['suave', 'Cambia de valor de forma gradual'], ['nocambia', 'Siempre el mismo valor'], ['infinito', 'Marca infinito / OL / 1'], ['salta', 'Salta o se corta en algún punto']] },
 ];
-let fuelAns = store.get('fuel', {});
+let fuelAns = store.get('fuel2', {});
 function renderFuel() {
   const box = $('#asistente');
   let html = '<div class="steps">';
   for (const s of FUEL_STEPS) {
+    if (s.show && !s.show(fuelAns)) continue;
     html += `<div class="card" style="background:var(--panel2)"><b>${s.q}</b><div class="opts">${s.o.map(([v, t]) => `<button class="${fuelAns[s.id] === v ? 'primary' : ''}" data-s="${s.id}" data-v="${v}">${t}</button>`).join('')}</div></div>`;
     if (!fuelAns[s.id]) break;
-    if (s.id === 'cuadro' && fuelAns.cuadro === 'no') break;
   }
   html += '</div>';
   const v = fuelVerdict();
@@ -379,13 +387,26 @@ function renderFuel() {
   box.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => {
     const idx = FUEL_STEPS.findIndex((s) => s.id === b.dataset.s);
     FUEL_STEPS.slice(idx + 1).forEach((s) => delete fuelAns[s.id]);
-    fuelAns[b.dataset.s] = b.dataset.v; store.set('fuel', fuelAns); renderFuel();
+    fuelAns[b.dataset.s] = b.dataset.v; store.set('fuel2', fuelAns); renderFuel();
   }));
-  $('#fuel-reset')?.addEventListener('click', () => { fuelAns = {}; store.set('fuel', fuelAns); renderFuel(); });
+  $('#fuel-reset')?.addEventListener('click', () => { fuelAns = {}; store.set('fuel2', fuelAns); renderFuel(); });
 }
+const V = {
+  electrico: '<b>Problema ELÉCTRICO (cableado o cuadro).</b><br>El cuadro no reacciona aunque cambies lo que le llega del sensor. Revisa los conectores del sensor y del cuadro (óxido, pines flojos), la masa y el cable entre el depósito y el cuadro. Si todo está bien, el fallo está en el propio cuadro.',
+  sensor: '<b>El fallo está en el SENSOR del depósito (aforador).</b><br>El cuadro y los cables funcionan: el cuadro reacciona cuando cambias lo que le llega. ',
+};
 function fuelVerdict() {
   const a = fuelAns;
-  if (a.cuadro === 'no') return '<b>Problema ELÉCTRICO (cableado o cuadro).</b><br>El cuadro no reacciona aunque el sensor esté desconectado. Revisa: conector del sensor y del cuadro (óxido, pines flojos), la masa del circuito y el cable entre depósito y cuadro (continuidad con el polímetro). Si todo está bien, el fallo está en el propio cuadro.';
+  if (a.polimetro === 'no') {
+    if (a.llenar === 'sube') return '<b>Ahora marca bien.</b><br>Probablemente el sensor se atasca a ratos o hay un mal contacto en el conector. Límpialo con limpiacontactos. Si vuelve a pasar, repite el asistente cuando esté fallando.';
+    if (!a.clip) return '';
+    if (a.clip === a.abierto) return V.electrico + '<p class="small muted">Desenchufado y con el clip marca lo mismo: la señal del sensor no está llegando o el cuadro no la lee.</p>';
+    if (!a.boya) return '';
+    if (a.boya === 'sube') return V.sensor + 'Al mover la boya con la mano funciona, así que la boya estaba <b>hundida o atascada</b>. Agítala: si suena a líquido o pesa, está pinchada → cambia el aforador. Si no, revisa que no roce con el depósito al montarlo.';
+    if (a.boya === 'no') return V.sensor + 'Aunque muevas la boya no cambia: la <b>resistencia interna está gastada o cortada</b>. Cambia el aforador.';
+    return V.sensor + 'Lo más probable con el marcador siempre en reserva: <b>boya pinchada o atascada abajo</b>, o resistencia gastada. En ambos casos se cambia el aforador.';
+  }
+  if (a.cuadro === 'no') return V.electrico;
   if (!a.sensor) return '';
   const m = {
     suave: '<b>Sensor y cuadro parecen BIEN.</b><br>' + (a.sintoma === 'baches' || a.sintoma === 'rato'

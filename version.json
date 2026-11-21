@@ -1,6 +1,14 @@
 {
-  "version": "1.0.0",
+  "version": "1.0.1",
   "notas": [
+    {
+      "version": "1.0.1",
+      "fecha": "21/11/2026",
+      "cambios": [
+        "Gasolina: prueba sin polímetro (llenado, conector desenchufado y prueba del clip)",
+        "Gasolina: nueva opción «Siempre en reserva o más bajo»"
+      ]
+    },
     {
       "version": "1.0.0",
       "fecha": "20/11/2026",

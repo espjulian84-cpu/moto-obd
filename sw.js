@@ -1,5 +1,5 @@
 // Cambia VERSION en cada publicación (y en js/update.js y version.json) para que la app se actualice.
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const CACHE = 'motodiag-' + VERSION;
 const FILES = [
   './', 'index.html', 'manifest.json', 'css/app.css',
