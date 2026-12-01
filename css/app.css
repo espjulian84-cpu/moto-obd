@@ -51,7 +51,7 @@ label.check input, .checks input { width: auto; margin: 0; }
 .dtc { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); margin: 8px 0; }
 .dtc b { font-family: ui-monospace, monospace; font-size: 1.05rem; color: var(--bad); min-width: 64px; }
 .dtc.pend b { color: var(--warn); }
-.tag { font-size: .72rem; padding: 2px 8px; border-radius: 99px; background: var(--panel2); color: var(--muted); }
+.tag { white-space: nowrap; display: inline-block; margin-top: 3px; font-size: .72rem; padding: 2px 8px; border-radius: 99px; background: var(--panel2); color: var(--muted); }
 .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
 
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }

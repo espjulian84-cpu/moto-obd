@@ -26,6 +26,7 @@
       <button class="big" data-con="bt"><span class="ico">🔵</span>Bluetooth clásico<small>ELM327 normal, emparejado antes en el sistema</small></button>
       <button class="big" data-con="usb"><span class="ico">🔌</span>Cable USB<small>Cable OBD con conexión USB</small></button>
       <button class="big ghost" data-con="demo"><span class="ico">🧪</span>Modo demostración<small>Moto simulada para probar la app</small></button>
+      <button class="big ghost" data-con="demovag"><span class="ico">🚗</span>Demo coche VAG<small>VW / Audi / Seat / Skoda simulado</small></button>
     </div>
     <details class="card">
       <summary>Ajustes de conexión</summary>
@@ -63,6 +64,13 @@
     <div id="mil" class="card hidden"></div>
     <div id="lista-dtc"></div>
     <p class="muted small">Borrar apaga el testigo, pero si la avería sigue, volverá a aparecer. Anota los códigos antes de borrar.</p>
+    <div class="card">
+      <h2>🚗 Grupo VAG: todas las centralitas</h2>
+      <p class="small muted">VW, Audi, Seat, Skoda y Cupra con CAN (aprox. 2008 en adelante). Lee motor, cambio, ABS, airbag, cuadro, climatización, electrónica central, dirección, radio y pasarela.</p>
+      <button id="btn-vag" class="primary">Escanear centralitas</button>
+      <div id="vag-prog" class="muted small"></div>
+      <div id="vag-res"></div>
+    </div>
   </section>
 
   <!-- EN VIVO -->

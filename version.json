@@ -1,6 +1,15 @@
 {
-  "version": "1.0.1",
+  "version": "1.1.0",
   "notas": [
+    {
+      "version": "1.1.0",
+      "fecha": "01/12/2026",
+      "cambios": [
+        "Averías: escaneo de todas las centralitas del grupo VAG (VW, Audi, Seat, Skoda, Cupra)",
+        "Borrar averías por centralita",
+        "Nuevo modo «Demo coche VAG»"
+      ]
+    },
     {
       "version": "1.0.1",
       "fecha": "21/11/2026",

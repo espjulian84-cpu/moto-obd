@@ -87,13 +87,13 @@ const SUB = {
   '05': 'velocidad y ralentí', '06': 'centralita', '07': 'transmisión', '08': 'transmisión',
 };
 
-export function describeDtc(code) {
+export function describeDtc(code, marca = 'Kymco') {
   if (DTC[code]) return { text: DTC[code], generic: false };
   const g = GROUPS[code[0]] || 'Otro';
   const own = code[1] === '1' || code[1] === '3';
   const area = code[0] === 'P' ? SUB['0' + code[2]] : null;
   let t = g + (area ? ' · ' + area : '');
-  if (own) t += '. Código propio de Kymco: consulta el manual de taller de tu moto.';
+  if (own) t += '. Código propio de ' + marca + ': consulta el manual de taller.';
   else t += '. Código estándar no incluido en la lista; búscalo por su número.';
   return { text: t, generic: true };
 }

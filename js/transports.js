@@ -127,11 +127,24 @@ export class SerialTransport extends BaseTransport {
 
 // Moto simulada para probar la app sin conectar nada
 export class DemoTransport extends BaseTransport {
-  name = 'Modo demostración';
+  // coche = true simula un coche del grupo VAG con CAN
+  constructor(coche = false) { super(); this.coche = coche; this.name = coche ? 'Demo coche VAG' : 'Modo demostración'; }
   static supported() { return true; }
 
   async connect() {
     this.t0 = Date.now();
+    this.header = '7DF';
+    const asc = (t) => [...t].map((c) => c.charCodeAt(0));
+    this.vag = {
+      '7E0': { ref: '04E906016DE', sys: 'R4 1.4l TSI', dtcs: [[0x01, 0x30, 0x00, 0x09], [0x05, 0x05, 0x00, 0x08]] },
+      '713': { ref: '5Q0907379AB', sys: 'ESC MQB', dtcs: [] },
+      '715': { ref: '5Q0959655BN', sys: 'AirbagVW', dtcs: [] },
+      '714': { ref: '5G1920740A', sys: 'KOMBI', dtcs: [[0xC1, 0x00, 0x00, 0x09]] },
+      '710': { ref: '5Q0907530AH', sys: 'GW MQB', dtcs: [] },
+      '70E': { ref: '5Q0937084BD', sys: 'BCM MQB', dtcs: [[0x9A, 0x13, 0x12, 0x08]] },
+      '746': { ref: '5G0907044BT', sys: 'Climatronic', dtcs: [] },
+    };
+    this._asc = asc;
     this.dtcs = ['0130', '0505']; // P0130, P0505
     this.pending = ['0171'];
     this.fuel = 62;
@@ -151,9 +164,11 @@ export class DemoTransport extends BaseTransport {
     if (cmd === 'ATZ') return 'ELM327 v1.5 (DEMO)';
     if (cmd === 'ATI') return 'ELM327 v1.5 (DEMO)';
     if (cmd === 'ATRV') return (13.8 + Math.random() * 0.3).toFixed(1) + 'V';
-    if (cmd === 'ATDPN') return 'A5';
-    if (cmd === 'ATDP') return 'AUTO, ISO 14230-4 (KWP FAST)';
+    if (cmd === 'ATDPN') return this.coche ? 'A6' : 'A5';
+    if (cmd === 'ATDP') return this.coche ? 'AUTO, ISO 15765-4 (CAN 11/500)' : 'AUTO, ISO 14230-4 (KWP FAST)';
+    if (cmd.startsWith('ATSH')) { this.header = cmd.slice(4); return 'OK'; }
     if (cmd.startsWith('AT')) return 'OK';
+    if (this.coche && this.header !== '7DF') return this._uds(cmd);
     if (cmd === '0100') return '41 00 BE 3E B8 13';
     if (cmd === '0120') return '41 20 80 02 80 01';
     if (cmd === '0140') return '41 40 40 00 00 00';
@@ -182,6 +197,28 @@ export class DemoTransport extends BaseTransport {
     if (cmd === '04') { this.dtcs = []; this.pending = []; return '44'; }
     if (cmd === '0902') return '49 02 01 4C 43 34\r49 02 02 50 46 41 31\r49 02 03 32 50 30 30\r49 02 04 31 32 33 34\r49 02 05 35 36 37 38';
     return 'NO DATA';
+  }
+
+  // Respuestas UDS de las centralitas VAG simuladas, con el formato del ELM327 (tramas "0:", "1:"...)
+  _uds(cmd) {
+    const m = this.vag[this.header];
+    if (!m) return 'NO DATA';
+    let r;
+    if (cmd === '3E00') r = [0x7E, 0x00];
+    else if (cmd === '1003') r = [0x50, 0x03, 0x00, 0x32, 0x01, 0xF4];
+    else if (cmd === '1902FF') r = [0x59, 0x02, 0xFF, ...m.dtcs.flat()];
+    else if (cmd === '14FFFFFF') { m.dtcs = []; r = [0x54]; }
+    else if (cmd === '22F187') r = [0x62, 0xF1, 0x87, ...this._asc(m.ref)];
+    else if (cmd === '22F197') r = [0x62, 0xF1, 0x97, ...this._asc(m.sys)];
+    else r = [0x7F, parseInt(cmd.slice(0, 2), 16), 0x11];
+    const h = (b) => b.map((x) => x.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+    if (r.length <= 7) return h(r);
+    const lines = [r.length.toString(16).toUpperCase().padStart(3, '0'), '0: ' + h(r.slice(0, 6))];
+    for (let i = 6, n = 1; i < r.length; i += 7, n++) {
+      const part = r.slice(i, i + 7); while (part.length < 7) part.push(0xAA);
+      lines.push((n % 16).toString(16).toUpperCase() + ': ' + h(part));
+    }
+    return lines.join('\r');
   }
 
   close() {}
