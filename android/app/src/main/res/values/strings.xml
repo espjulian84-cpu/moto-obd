@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MotoDiag</string>
+    <string name="app_url">https://espjulian84-cpu.github.io/moto-obd/</string>
+    <string name="asset_statements">[{ \"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": { \"namespace\": \"web\", \"site\": \"https://espjulian84-cpu.github.io\" } }]</string>
+    <color name="fondo">#0F1720</color>
+</resources>

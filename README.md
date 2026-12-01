@@ -26,3 +26,11 @@ App web de diagnóstico OBD para moto (pensada para la Kymco DTX 360 125, sirve 
 python3 -m http.server 8000
 ```
 Abre http://localhost:8000 y pulsa «Modo demostración».
+
+## App para Android (APK)
+Cada vez que cambia la carpeta `android/`, GitHub compila la APK sola (pestaña **Actions**) y la publica en **Releases**:
+https://github.com/espjulian84-cpu/moto-obd/releases/latest/download/MotoDiag.apk
+
+La APK abre la app en Chrome a pantalla completa (Trusted Web Activity), que es lo que permite usar Bluetooth y USB.
+El contenido se actualiza solo desde la web; la APK casi nunca necesita reinstalarse.
+Para compilarla a mano: `gradle -p android assembleRelease` (necesita JDK 17 y el SDK de Android).
