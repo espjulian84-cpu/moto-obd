@@ -64,13 +64,6 @@
     <div id="mil" class="card hidden"></div>
     <div id="lista-dtc"></div>
     <p class="muted small">Borrar apaga el testigo, pero si la avería sigue, volverá a aparecer. Anota los códigos antes de borrar.</p>
-    <div class="card">
-      <h2>🚗 Grupo VAG: todas las centralitas</h2>
-      <p class="small muted">VW, Audi, Seat, Skoda y Cupra con CAN (aprox. 2008 en adelante). Lee motor, cambio, ABS, airbag, cuadro, climatización, electrónica central, dirección, radio y pasarela.</p>
-      <button id="btn-vag" class="primary">Escanear centralitas</button>
-      <div id="vag-prog" class="muted small"></div>
-      <div id="vag-res"></div>
-    </div>
   </section>
 
   <!-- EN VIVO -->
@@ -123,6 +116,48 @@
     <p class="aviso">⚠️ Trabajas junto a gasolina: motor frío, sitio ventilado, sin fumar ni chispas. Nunca unas los cables del sensor a la batería; el clip solo unos segundos.</p>
   </section>
 
+  <!-- VAG -->
+  <section id="tab-vag" class="tab">
+    <h1>Grupo VAG</h1>
+    <p class="muted small">VW, Audi, Seat, Skoda y Cupra con CAN (aprox. 2008 en adelante, sobre todo MQB: Golf 7/8, León 3/4, Octavia 3/4, Ibiza 6F, Polo AW, A3 8V…). Averías, codificación y adaptaciones de cada centralita.</p>
+    <div class="card">
+      <h2>1 · Escanear centralitas</h2>
+      <button id="btn-vag" class="primary">Escanear centralitas</button>
+      <div id="vag-prog" class="muted small"></div>
+      <div id="vag-res"></div>
+    </div>
+
+    <div id="vag-mod" class="card hidden">
+      <div class="kv"><span><b id="vag-mod-title"></b><br><span id="vag-mod-sub" class="small muted"></span></span><button id="vag-mod-close">✕</button></div>
+      <p id="vag-mod-warn" class="aviso small hidden">⚠️ Centralita de seguridad (airbag, frenos o dirección). Cambia solo lo que sepas seguro.</p>
+
+      <h2 style="margin-top:14px">Codificación</h2>
+      <p class="small muted">Como la «codificación larga» de VCDS. Lee, cambia bytes o bits y guarda. Antes de cada cambio se guarda una copia.</p>
+      <button id="vag-cod-read">Leer codificación</button>
+      <div id="vag-coding"></div>
+
+      <h2 style="margin-top:14px">Adaptación y valores</h2>
+      <p class="small muted">Lee o cambia cualquier dato de la centralita por su identificador (DID de 4 cifras, p. ej. el que indique la guía de la modificación).</p>
+      <div id="vag-did-chips" class="row wrap small"></div>
+      <form class="row" onsubmit="return false"><input id="vag-did" placeholder="DID, p. ej. F187" maxlength="6" autocapitalize="characters"><button id="vag-did-read" class="primary">Leer</button></form>
+      <div id="vag-did-out"></div>
+
+      <details style="margin-top:14px">
+        <summary><b>Acceso (login)</b></summary>
+        <p class="small muted">Algunas centralitas piden un código antes de guardar cambios. La app te lo pide sola cuando hace falta. Experimental.</p>
+        <form class="row" onsubmit="return false"><input id="vag-login-code" inputmode="numeric" placeholder="Código, p. ej. 5 cifras"><button id="vag-login">Hacer login</button></form>
+      </details>
+    </div>
+
+    <div class="card">
+      <h2>Copias de seguridad</h2>
+      <p class="small muted">Valores originales guardados en este móvil. Descárgalas de vez en cuando por si borras los datos del navegador.</p>
+      <div id="vag-backups"></div>
+      <button id="vag-bk-desc">Descargar copias</button>
+    </div>
+    <p class="aviso small">Hazlo con el contacto puesto, el motor parado y la batería bien cargada (mejor con cargador). No apagues el coche ni el móvil mientras guarda. No cambies nada que no sepas qué hace.</p>
+  </section>
+
   <!-- TERMINAL -->
   <section id="tab-terminal" class="tab">
     <h1>Terminal</h1>
@@ -173,6 +208,7 @@
   <button data-tab="vivo"><span>📈</span>En vivo</button>
   <button data-tab="revision"><span>🩺</span>Revisión</button>
   <button data-tab="gasolina"><span>⛽</span>Gasolina</button>
+  <button data-tab="vag"><span>🚗</span>VAG</button>
   <button data-tab="terminal"><span>⌨️</span>Terminal</button>
   <button data-tab="actualizar"><span>🔄</span>Actualizar<i id="badge-act" class="badge hidden"></i></button>
 </nav>

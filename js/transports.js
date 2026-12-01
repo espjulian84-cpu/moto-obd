@@ -133,15 +133,15 @@ export class DemoTransport extends BaseTransport {
 
   async connect() {
     this.t0 = Date.now();
-    this.header = '7DF';
+    this.header = '7DF'; this.caf = true; this.resp = true;
     const asc = (t) => [...t].map((c) => c.charCodeAt(0));
     this.vag = {
-      '7E0': { ref: '04E906016DE', sys: 'R4 1.4l TSI', dtcs: [[0x01, 0x30, 0x00, 0x09], [0x05, 0x05, 0x00, 0x08]] },
+      '7E0': { ref: '04E906016DE', sys: 'R4 1.4l TSI', dtcs: [[0x01, 0x30, 0x00, 0x09], [0x05, 0x05, 0x00, 0x08]], dids: { '0600': [0x01, 0x02, 0x00, 0x14, 0x00] } },
       '713': { ref: '5Q0907379AB', sys: 'ESC MQB', dtcs: [] },
       '715': { ref: '5Q0959655BN', sys: 'AirbagVW', dtcs: [] },
-      '714': { ref: '5G1920740A', sys: 'KOMBI', dtcs: [[0xC1, 0x00, 0x00, 0x09]] },
+      '714': { ref: '5G1920740A', sys: 'KOMBI', dtcs: [[0xC1, 0x00, 0x00, 0x09]], dids: { '0600': [0x2D, 0x0F, 0x01, 0x00, 0x48, 0x00, 0x00, 0x20, 0x40, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00], 'F189': [0x30, 0x35, 0x33, 0x32], '0102': [0x00, 0x00] } },
       '710': { ref: '5Q0907530AH', sys: 'GW MQB', dtcs: [] },
-      '70E': { ref: '5Q0937084BD', sys: 'BCM MQB', dtcs: [[0x9A, 0x13, 0x12, 0x08]] },
+      '70E': { ref: '5Q0937084BD', sys: 'BCM MQB', dtcs: [[0x9A, 0x13, 0x12, 0x08]], lock: 31347, dids: { '0600': [0x3D, 0x1A, 0x05, 0x82, 0x10, 0x00, 0x7F, 0x0A, 0x00, 0x18, 0x20, 0x00], '0110': [0x01] } },
       '746': { ref: '5G0907044BT', sys: 'Climatronic', dtcs: [] },
     };
     this._asc = asc;
@@ -167,6 +167,8 @@ export class DemoTransport extends BaseTransport {
     if (cmd === 'ATDPN') return this.coche ? 'A6' : 'A5';
     if (cmd === 'ATDP') return this.coche ? 'AUTO, ISO 15765-4 (CAN 11/500)' : 'AUTO, ISO 14230-4 (KWP FAST)';
     if (cmd.startsWith('ATSH')) { this.header = cmd.slice(4); return 'OK'; }
+    if (cmd === 'ATCAF0' || cmd === 'ATCAF1') { this.caf = cmd.endsWith('1'); return 'OK'; }
+    if (cmd === 'ATR0' || cmd === 'ATR1') { this.resp = cmd.endsWith('1'); return 'OK'; }
     if (cmd.startsWith('AT')) return 'OK';
     if (this.coche && this.header !== '7DF') return this._uds(cmd);
     if (cmd === '0100') return '41 00 BE 3E B8 13';
@@ -199,26 +201,62 @@ export class DemoTransport extends BaseTransport {
     return 'NO DATA';
   }
 
-  // Respuestas UDS de las centralitas VAG simuladas, con el formato del ELM327 (tramas "0:", "1:"...)
+  // Respuestas UDS de las centralitas VAG simuladas, con el formato del ELM327
   _uds(cmd) {
     const m = this.vag[this.header];
-    if (!m) return 'NO DATA';
-    let r;
-    if (cmd === '3E00') r = [0x7E, 0x00];
-    else if (cmd === '1003') r = [0x50, 0x03, 0x00, 0x32, 0x01, 0xF4];
-    else if (cmd === '1902FF') r = [0x59, 0x02, 0xFF, ...m.dtcs.flat()];
-    else if (cmd === '14FFFFFF') { m.dtcs = []; r = [0x54]; }
-    else if (cmd === '22F187') r = [0x62, 0xF1, 0x87, ...this._asc(m.ref)];
-    else if (cmd === '22F197') r = [0x62, 0xF1, 0x97, ...this._asc(m.sys)];
-    else r = [0x7F, parseInt(cmd.slice(0, 2), 16), 0x11];
     const h = (b) => b.map((x) => x.toString(16).toUpperCase().padStart(2, '0')).join(' ');
-    if (r.length <= 7) return h(r);
-    const lines = [r.length.toString(16).toUpperCase().padStart(3, '0'), '0: ' + h(r.slice(0, 6))];
-    for (let i = 6, n = 1; i < r.length; i += 7, n++) {
-      const part = r.slice(i, i + 7); while (part.length < 7) part.push(0xAA);
-      lines.push((n % 16).toString(16).toUpperCase() + ': ' + h(part));
+    if (!m) return 'NO DATA';
+    const bytes = (cmd.match(/../g) || []).map((x) => parseInt(x, 16));
+    if (this.caf) {
+      const r = this._udsProcess(m, bytes);
+      if (r.length <= 7) return h(r);
+      const lines = [r.length.toString(16).toUpperCase().padStart(3, '0'), '0: ' + h(r.slice(0, 6))];
+      for (let i = 6, n = 1; i < r.length; i += 7, n++) {
+        const part = r.slice(i, i + 7); while (part.length < 7) part.push(0xAA);
+        lines.push((n % 16).toString(16).toUpperCase() + ': ' + h(part));
+      }
+      return lines.join('\r');
     }
-    return lines.join('\r');
+    // Modo tramas en bruto (ATCAF0): el primer byte es el PCI de ISO-TP
+    const pci = bytes[0] >> 4;
+    let full = null;
+    if (pci === 0) full = bytes.slice(1, 1 + (bytes[0] & 15));
+    else if (pci === 1) { this.rx = { len: ((bytes[0] & 15) << 8) | bytes[1], buf: bytes.slice(2) }; return this.resp ? '30 00 00 AA AA AA AA AA' : ''; }
+    else if (pci === 2 && this.rx) { this.rx.buf.push(...bytes.slice(1)); if (this.rx.buf.length >= this.rx.len) { full = this.rx.buf.slice(0, this.rx.len); this.rx = null; } }
+    if (!full || !this.resp) return '';
+    const r = this._udsProcess(m, full);
+    const f = [r.length, ...r]; while (f.length < 8) f.push(0xAA);
+    return h(f.slice(0, 8));
+  }
+
+  _udsProcess(m, b) {
+    const did = b.length >= 3 ? ((b[1] << 8) | b[2]).toString(16).toUpperCase().padStart(4, '0') : '';
+    const sid = b[0];
+    m.dids ||= {};
+    if (sid === 0x3E) return [0x7E, 0x00];
+    if (sid === 0x10) { m.ses = b[1]; m.unlocked = false; return [0x50, b[1], 0x00, 0x32, 0x01, 0xF4]; }
+    if (sid === 0x19) return [0x59, 0x02, 0xFF, ...m.dtcs.flat()];
+    if (sid === 0x14) { m.dtcs = []; return [0x54]; }
+    if (sid === 0x22) {
+      if (did === 'F187') return [0x62, 0xF1, 0x87, ...this._asc(m.ref)];
+      if (did === 'F197') return [0x62, 0xF1, 0x97, ...this._asc(m.sys)];
+      if (m.dids[did]) return [0x62, b[1], b[2], ...m.dids[did]];
+      return [0x7F, 0x22, 0x31];
+    }
+    if (sid === 0x2E) {
+      if (m.ses !== 3) return [0x7F, 0x2E, 0x7F];
+      if (m.lock && !m.unlocked) return [0x7F, 0x2E, 0x33];
+      if (!m.dids[did]) return [0x7F, 0x2E, 0x31];
+      m.dids[did] = b.slice(3);
+      return [0x6E, b[1], b[2]];
+    }
+    if (sid === 0x27 && b[1] === 0x03) return [0x67, 0x03, 0x12, 0x34, 0x56, 0x78];
+    if (sid === 0x27 && b[1] === 0x04) {
+      const k = (b[2] << 24 | b[3] << 16 | b[4] << 8 | b[5]) >>> 0;
+      if (k === ((0x12345678 + m.lock) >>> 0)) { m.unlocked = true; return [0x67, 0x04]; }
+      return [0x7F, 0x27, 0x35];
+    }
+    return [0x7F, sid, 0x11];
   }
 
   close() {}

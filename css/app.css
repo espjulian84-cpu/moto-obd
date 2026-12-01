@@ -85,3 +85,10 @@ canvas { width: 100%; display: block; margin-top: 8px; }
 .toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none;
   background: #000c; color: #fff; padding: 10px 16px; border-radius: 10px; transition: .25s; max-width: 90vw; z-index: 9; }
 .toast.show { opacity: 1; transform: translateX(-50%); }
+
+.bytes { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
+.byte { padding: 6px 4px; font: 600 1rem ui-monospace, monospace; display: flex; flex-direction: column; align-items: center; }
+.byte small { font: .65rem system-ui; color: var(--muted); }
+.byte.changed { border-color: var(--accent); color: var(--accent); }
+code { font-family: ui-monospace, monospace; word-break: break-all; }
+.tabs button { font-size: .6rem; }

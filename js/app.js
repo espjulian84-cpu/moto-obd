@@ -2,7 +2,7 @@ import { BleTransport, SerialTransport, DemoTransport } from './transports.js';
 import { Elm327, PIDS, sleep } from './elm.js';
 import { describeDtc } from './dtc.js';
 import { initUpdater } from './update.js';
-import { VagScanner } from './vag.js';
+import { initVag } from './vagui.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -166,53 +166,6 @@ $('#btn-borrar').addEventListener('click', async () => {
     toast(ok ? 'Averías borradas ✔' : 'La moto no confirmó el borrado');
     $('#btn-leer').click();
   } catch (e) { toast(e.message); }
-});
-
-// ---------- grupo VAG ----------
-let vagResult = [];
-function renderVag() {
-  const box = $('#vag-res');
-  const found = vagResult.filter((m) => m.ok);
-  if (!vagResult.length) { box.innerHTML = ''; return; }
-  const total = found.reduce((n, m) => n + m.dtcs.length, 0);
-  box.innerHTML = `<div class="verdict">${found.length} centralita(s) encontradas · <b class="${total ? 'bad' : 'ok'}">${total ? total + ' avería(s)' : 'sin averías ✔'}</b></div>` +
-    vagResult.map((m) => {
-      if (!m.ok) return `<div class="kv small muted"><span>${m.addr} · ${m.name}</span><span>no responde</span></div>`;
-      const d = m.dtcs.map((x) => {
-        const desc = describeDtc(x.code, 'VAG');
-        const est = x.activa ? 'Activa' : x.pendiente ? 'Pendiente' : 'Guardada (intermitente)';
-        return `<div class="dtc ${x.pendiente ? 'pend' : ''}"><b>${x.code}</b><div>${esc(desc.text)}<br><span class="tag">${est}</span> <span class="tag">tipo ${x.ftb}</span> <span class="tag">${x.raw}</span></div></div>`;
-      }).join('');
-      return `<div class="card"><div class="kv"><span><b>${m.addr} · ${m.name}</b><br><span class="small muted">${esc([m.sistema, m.ref].filter(Boolean).join(' · ') || '')}</span></span>
-        ${m.dtcs.length ? `<button class="danger" data-vagclear="${m.addr}">Borrar</button>` : '<span class="ok">✔</span>'}</div>
-        ${m.error ? `<p class="small warn">No deja leer averías: ${esc(m.error)}</p>` : ''}${d}</div>`;
-    }).join('');
-  box.querySelectorAll('[data-vagclear]').forEach((b) => b.addEventListener('click', async () => {
-    const m = vagResult.find((x) => x.addr === b.dataset.vagclear);
-    if (!confirm(`¿Borrar las averías de ${m.addr} · ${m.name}?\n\nContacto puesto y motor parado.`)) return;
-    stopLive();
-    const ok = await new VagScanner(elm).clear(m).catch(() => false);
-    toast(ok ? 'Borradas ✔' : 'La centralita no dejó borrar');
-    const i = vagResult.indexOf(m);
-    const sc = new VagScanner(elm);
-    try { vagResult[i] = await sc.readModule(m); } finally { await sc.restore(); }
-    renderVag();
-  }));
-}
-$('#btn-vag').addEventListener('click', async () => {
-  if (!need()) return;
-  if (!VagScanner.compatible(elm)) {
-    $('#vag-res').innerHTML = `<div class="verdict">Esto es para coches del grupo VAG (VW, Audi, Seat, Skoda, Cupra) con CAN, más o menos de 2008 en adelante. El vehículo conectado usa <b>${esc(elm.protocolName || '?')}</b>, que no es compatible.</div>`;
-    return;
-  }
-  stopLive(); await sleep(300);
-  const b = $('#btn-vag'); b.disabled = true;
-  try {
-    vagResult = await new VagScanner(elm).scan((t) => { $('#vag-prog').textContent = t; });
-    renderVag();
-  } catch (e) { toast(e.message); }
-  $('#vag-prog').textContent = '';
-  b.disabled = false;
 });
 
 // ---------- datos en vivo ----------
@@ -486,3 +439,4 @@ buildPidChooser();
 renderFuel();
 showTab(store.get('tab', 'conectar'));
 initUpdater({ toast, store });
+initVag({ getElm: () => elm, stopLive, toast, esc, store, sleep });

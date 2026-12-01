@@ -1,6 +1,16 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "notas": [
+    {
+      "version": "1.2.0",
+      "fecha": "01/12/2026",
+      "cambios": [
+        "Nueva pestaña VAG: codificación de centralitas byte a byte y bit a bit, como VCDS",
+        "Adaptaciones y valores: leer y cambiar cualquier dato por su identificador",
+        "Login de centralitas cuando lo piden",
+        "Copia de seguridad automática antes de cada cambio, con botón de restaurar"
+      ]
+    },
     {
       "version": "1.1.0",
       "fecha": "01/12/2026",
