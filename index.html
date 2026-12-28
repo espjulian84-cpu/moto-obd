@@ -12,12 +12,15 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><img src="icons/icon.svg" alt="" width="28" height="28"> MotoDiag</div>
+  <div class="brand"><img src="icons/icon.svg" alt="" width="26" height="26"><span>MotoDiag</span></div>
+  <div class="mundos" role="tablist" aria-label="Vehículo">
+    <button data-mundo="moto" role="tab">🏍️ Moto</button>
+    <button data-mundo="vag" role="tab">🚗 Grupo VAG</button>
+  </div>
   <div id="estado" class="pill off">Sin conectar</div>
 </header>
 
 <main>
-  <!-- CONECTAR -->
   <section id="tab-conectar" class="tab active">
     <h1>Conectar con la moto</h1>
     <p class="muted">Enchufa el lector en la toma de diagnóstico, pon el contacto y elige cómo está conectado.</p>
@@ -26,7 +29,6 @@
       <button class="big" data-con="bt"><span class="ico">🔵</span>Bluetooth clásico<small>ELM327 normal, emparejado antes en el sistema</small></button>
       <button class="big" data-con="usb"><span class="ico">🔌</span>Cable USB<small>Cable OBD con conexión USB</small></button>
       <button class="big ghost" data-con="demo"><span class="ico">🧪</span>Modo demostración<small>Moto simulada para probar la app</small></button>
-      <button class="big ghost" data-con="demovag"><span class="ico">🚗</span>Demo coche VAG<small>VW / Audi / Seat / Skoda simulado</small></button>
     </div>
     <details class="card">
       <summary>Ajustes de conexión</summary>
@@ -50,11 +52,35 @@
       </label>
     </details>
     <div id="compat" class="card small"></div>
+  </section>
+  <section id="tab-vconectar" class="tab">
+    <h1>Conectar con el coche</h1>
+    <p class="muted">Pon el contacto con el motor parado. ¿De qué año es tu coche?</p>
+    <div class="card eleccion">
+      <h2>Hasta 2008, más o menos</h2>
+      <p class="small muted">Ibiza 6L, León 1, Golf 4, Polo 9N, Fabia 1, A3 8L… Con <b>cable VAG-COM</b> (KKL 409.1), al móvil con un adaptador OTG o al ordenador. Un lector Bluetooth aquí solo lee averías del motor.</p>
+      <div class="row wrap"><button id="kw-usb" class="primary">🔌 Conectar cable</button><button id="kw-demo">🧪 Demo Ibiza 6L</button></div>
+    </div>
+    <div class="card eleccion">
+      <h2>De 2008 en adelante</h2>
+      <p class="small muted">Golf 7, León 3, Octavia 3, Ibiza 6F, A3 8V… Con <b>lector ELM327</b>.</p>
+      <div class="row wrap"><button class="primary" data-con="ble">📶 Bluetooth BLE</button><button data-con="bt">🔵 Bluetooth clásico</button><button data-con="usb">🔌 ELM327 por USB</button><button data-con="demovag">🧪 Demo</button></div>
+    </div>
+    <div id="kw-aviso"></div>
+    <details class="card">
+      <summary>Si el cable no conecta</summary>
+      <ul class="small">
+        <li>El cable tiene que ser el sencillo, con chip FTDI o CH340. Los de tipo HEX suelen ir solo con su programa.</li>
+        <li>En el móvil, activa OTG en los ajustes si tu modelo lo pide y acepta el permiso USB.</li>
+        <li>En Windows, cierra VCDS y pon el «Temporizador de latencia» del puerto a 1 ms (Administrador de dispositivos → Puertos → Opciones avanzadas).</li>
+        <li>No apagues la pantalla ni cambies de app mientras trabaja.</li>
+      </ul>
+    </details>
+  </section>
+  <div id="con-comun">
     <div id="info-con" class="card hidden"></div>
     <button id="btn-desconectar" class="danger hidden">Desconectar</button>
-  </section>
-
-  <!-- AVERÍAS -->
+  </div>
   <section id="tab-averias" class="tab">
     <h1>Averías</h1>
     <div class="row">
@@ -65,8 +91,6 @@
     <div id="lista-dtc"></div>
     <p class="muted small">Borrar apaga el testigo, pero si la avería sigue, volverá a aparecer. Anota los códigos antes de borrar.</p>
   </section>
-
-  <!-- EN VIVO -->
   <section id="tab-vivo" class="tab">
     <h1>Datos en vivo</h1>
     <div class="row">
@@ -84,9 +108,13 @@
       <div id="sel-pids" class="checks"></div>
     </details>
   </section>
-
-  <!-- REVISIÓN -->
+  <section id="tab-taller" class="tab">
+    <h1>Taller</h1>
+    <button class="fila" data-ir="revision"><span class="ico">🩺</span><span><b>Revisión completa</b><small>Lo lee todo y te da un informe</small></span></button>
+    <button class="fila" data-ir="gasolina"><span class="ico">⛽</span><span><b>Marcador de gasolina</b><small>Averigua por qué falla, paso a paso</small></span></button>
+  </section>
   <section id="tab-revision" class="tab">
+    <button class="volver" data-ir="taller">‹ Taller</button>
     <h1>Revisión completa</h1>
     <p class="muted">Como en el taller: lee todo, comprueba que los valores son normales y te da un informe.</p>
     <p class="muted small">Mejor con el motor arrancado y caliente, la moto en el caballete y en un sitio ventilado.</p>
@@ -98,9 +126,8 @@
       <button id="btn-inf-comp">Compartir</button>
     </div>
   </section>
-
-  <!-- GASOLINA -->
   <section id="tab-gasolina" class="tab">
+    <button class="volver" data-ir="taller">‹ Taller</button>
     <h1>Marcador de gasolina</h1>
     <p class="muted">Averigua si el fallo del marcador es eléctrico (cables, conector, cuadro) o del sensor del depósito (boya).</p>
     <div class="card">
@@ -115,32 +142,17 @@
     </div>
     <p class="aviso">⚠️ Trabajas junto a gasolina: motor frío, sitio ventilado, sin fumar ni chispas. Nunca unas los cables del sensor a la batería; el clip solo unos segundos.</p>
   </section>
-
-  <!-- VAG -->
-  <section id="tab-vag" class="tab">
-    <h1>Grupo VAG</h1>
-    <details id="kw-card" class="card">
-      <summary>Coches antiguos (hasta 2008 aprox.) con cable USB</summary>
-      <p class="small muted">Ibiza 6L, León 1, Golf 4, Polo 9N, Fabia 1, A3 8L… Necesita un cable VAG-COM sencillo (KKL 409.1), enchufado al móvil Android con un adaptador OTG o a un ordenador, siempre con Chrome. Un lector Bluetooth ELM327 no sirve para esto.</p>
-      <p class="small">Enchufa el cable al coche y al móvil u ordenador, y pon el contacto con el motor parado.</p>
-      <div class="row wrap">
-        <button id="kw-usb" class="primary">🔌 Conectar cable</button>
-        <button id="kw-demo">🧪 Demo Ibiza</button>
-        <span id="kw-state" class="small muted">Sin conectar</span>
-      </div>
-      <div class="row wrap">
-        <button id="kw-scan" disabled>Leer averías</button>
-        <button id="kw-service" disabled>Quitar aviso de revisión</button>
-      </div>
-      <label>¿Cuántos mandos tienes en total?
-        <select id="kw-nkeys"><option>1</option><option>2</option><option>3</option><option>4</option></select>
-      </label>
-      <button id="kw-keys" disabled>Emparejar mandos</button>
-      <p class="small muted">Solo empareja los botones de abrir y cerrar. No toca el inmovilizador ni sirve para llaves nuevas sin codificar.</p>
-      <div id="kw-prog" class="muted small"></div>
+  <section id="tab-vmodulos" class="tab">
+    <h1>Centralitas</h1>
+    <div id="vm-nada" class="card vacio"><p>Conecta primero con el coche para ver sus centralitas.</p><button class="primary" data-ir="vconectar">Conectar</button></div>
+    <div id="vm-obd" class="hidden"><div class="card"><h2>Este coche no usa CAN</h2><p class="small">Por Bluetooth solo se puede hablar con el motor. Para el resto de centralitas hace falta el cable VAG-COM.</p><div class="row wrap"><button class="primary" data-ir="averias">Averías del motor</button><button data-ir="vivo">Datos en vivo</button></div></div></div>
+    <div id="vm-kw" class="hidden">
+      <div class="row wrap"><button id="kw-scan" class="primary">Escanear el coche</button><button id="kw-stop" class="hidden">Parar</button></div>
+      <div id="kw-prog" class="muted small" aria-live="polite"></div><div class="barra hidden" id="kw-bar"><i></i></div>
       <div id="kw-out"></div>
-      <p class="aviso small">Mantén la pantalla encendida con la app a la vista mientras trabaja y no quites el contacto. Si no conecta en Windows: Administrador de dispositivos → Puertos → el cable → Opciones avanzadas → «Temporizador de latencia» a 1 ms.</p>
-    </details>
+      <div class="row wrap hidden" id="kw-inf"><button id="kw-inf-comp">Compartir informe</button><button id="kw-inf-desc">Descargar</button></div>
+    </div>
+    <div id="vm-uds" class="hidden">
     <p class="muted small">VW, Audi, Seat, Skoda y Cupra con CAN (aprox. 2008 en adelante, sobre todo MQB: Golf 7/8, León 3/4, Octavia 3/4, Ibiza 6F, Polo AW, A3 8V…). Averías, codificación y adaptaciones de cada centralita.</p>
     <div class="card">
       <h2>1 · Escanear centralitas</h2>
@@ -171,19 +183,44 @@
       </details>
     </div>
 
+    <p class="aviso small">Hazlo con el contacto puesto, el motor parado y la batería bien cargada (mejor con cargador). No apagues el coche ni el móvil mientras guarda. No cambies nada que no sepas qué hace.</p>
+    </div>
+  </section>
+
+  <section id="tab-vmodulo" class="tab">
+    <button class="volver" data-ir="vmodulos">‹ Centralitas</button>
+    <div id="mod"></div>
+  </section>
+
+  <section id="tab-vfunciones" class="tab">
+    <button class="volver hidden" id="fn-volver">‹ Funciones</button>
+    <h1 id="fn-t">Funciones</h1>
+    <p class="muted small" id="fn-intro">Trabajos paso a paso. La app comprueba antes si tu centralita los admite y guarda copia de lo que cambia.</p>
+    <div id="fn-lista"></div>
+    <div id="fn-out"></div>
+  </section>
+  <section id="tab-mas" class="tab">
+    <h1>Más</h1>
+    <button class="fila" data-ir="copias" data-solo="vag"><span class="ico">🗂️</span><span><b>Copias e informes</b><small>Valores originales para poder volver atrás</small></span></button>
+    <button class="fila" data-ir="terminal"><span class="ico">⌨️</span><span><b>Terminal</b><small>Lo que se dicen la app y el vehículo</small></span></button>
+    <button class="fila" data-ir="actualizar"><span class="ico">🔄</span><span><b>Actualizar</b><small>Versión instalada y novedades</small></span></button>
+  </section>
+  <section id="tab-copias" class="tab">
+    <button class="volver" data-ir="mas">‹ Más</button>
+    <h1>Copias e informes</h1>
+    <div class="card"><h2>Informes guardados</h2><div id="kw-informes"></div></div>
+    <div class="card"><h2>Cambios con cable</h2><div id="kw-backups"></div></div>
     <div class="card">
-      <h2>Copias de seguridad</h2>
+      <h2>Cambios en coches modernos</h2>
       <p class="small muted">Valores originales guardados en este móvil. Descárgalas de vez en cuando por si borras los datos del navegador.</p>
       <div id="vag-backups"></div>
       <button id="vag-bk-desc">Descargar copias</button>
     </div>
-    <p class="aviso small">Hazlo con el contacto puesto, el motor parado y la batería bien cargada (mejor con cargador). No apagues el coche ni el móvil mientras guarda. No cambies nada que no sepas qué hace.</p>
   </section>
-
-  <!-- TERMINAL -->
   <section id="tab-terminal" class="tab">
+    <button class="volver" data-ir="mas">‹ Más</button>
     <h1>Terminal</h1>
-    <p class="muted small">Para usuarios avanzados: manda comandos directos al lector (AT…) o a la moto (01 0C, 03…).</p>
+    <p class="muted small">Para usuarios avanzados: manda comandos directos al lector (AT…) o al vehículo (01 0C, 03…).</p>
     <div id="consola" class="consola"></div>
     <form id="form-cmd" class="row">
       <input id="cmd" placeholder="ATRV, 010C, 03…" autocomplete="off" autocapitalize="characters">
@@ -198,9 +235,8 @@
     </div>
     <p class="aviso small">La app no permite reprogramar la centralita: un lector ELM327 no puede hacerlo de forma segura y un corte a mitad puede dejarla inservible.</p>
   </section>
-
-  <!-- ACTUALIZAR -->
   <section id="tab-actualizar" class="tab">
+    <button class="volver" data-ir="mas">‹ Más</button>
     <h1>Actualizar</h1>
     <div class="card">
       <div class="kv"><span>Versión instalada</span><b id="ver-actual">—</b></div>
@@ -224,18 +260,23 @@
   </section>
 </main>
 
-<nav class="tabs">
-  <button data-tab="conectar" class="active"><span>🔗</span>Conectar</button>
+<nav class="tabs" data-de="moto" aria-label="Moto">
+  <button data-tab="conectar"><span>🔗</span>Conectar</button>
   <button data-tab="averias"><span>⚠️</span>Averías</button>
   <button data-tab="vivo"><span>📈</span>En vivo</button>
-  <button data-tab="revision"><span>🩺</span>Revisión</button>
-  <button data-tab="gasolina"><span>⛽</span>Gasolina</button>
-  <button data-tab="vag"><span>🚗</span>VAG</button>
-  <button data-tab="terminal"><span>⌨️</span>Terminal</button>
-  <button data-tab="actualizar"><span>🔄</span>Actualizar<i id="badge-act" class="badge hidden"></i></button>
+  <button data-tab="taller"><span>🧰</span>Taller</button>
+  <button data-tab="mas"><span>☰</span>Más<i class="badge hidden"></i></button>
+</nav>
+<nav class="tabs" data-de="vag" aria-label="Grupo VAG">
+  <button data-tab="vconectar"><span>🔗</span>Conectar</button>
+  <button data-tab="vmodulos"><span>🧠</span>Centralitas</button>
+  <button data-tab="vvalores"><span>📈</span>Valores</button>
+  <button data-tab="vfunciones"><span>🛠️</span>Funciones</button>
+  <button data-tab="mas"><span>☰</span>Más<i class="badge hidden"></i></button>
 </nav>
 
-<div id="toast" class="toast"></div>
+<dialog id="dlg"><form method="dialog"><h2 id="dlg-t"></h2><div id="dlg-b"></div><div class="row wrap fin"><button type="button" id="dlg-no">Cancelar</button><button value="si" id="dlg-si" class="primary">Aceptar</button></div></form></dialog>
+<div id="toast" class="toast" role="status"></div>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

@@ -29,7 +29,7 @@ function fmt(v, u) {
   return v.toFixed(d);
 }
 function need() {
-  if (!elm) { toast('Primero conecta con la moto (pestaña Conectar)'); showTab('conectar'); return false; }
+  if (!elm) { toast('Primero conecta con el vehículo'); showTab('conectar'); return false; }
   return true;
 }
 function log(text, cls = 'sys') {
@@ -46,14 +46,51 @@ function download(name, text, type = 'text/plain') {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
-// ---------- pestañas ----------
+// ---------- mundos (Moto / Grupo VAG) y pestañas ----------
+const PADRE = { revision: 'taller', gasolina: 'taller', terminal: 'mas', actualizar: 'mas', copias: 'mas', vmodulo: 'vmodulos' };
+let mundo = store.get('mundo', 'moto');
+let kw = null;
 function showTab(name) {
+  if (name === 'vvalores') { if (elm || !kw?.ready()) { if (!elm) toast('Primero conecta con el coche'); return showTab(elm ? 'vivo' : 'vconectar'); } return kw.valores(); }
+  if (mundo === 'vag' && name === 'conectar') name = 'vconectar';
   $$('.tab').forEach((s) => s.classList.toggle('active', s.id === 'tab-' + name));
-  $$('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
-  store.set('tab', name);
+  const padre = PADRE[name] || (mundo === 'vag' ? { vivo: 'vvalores', averias: 'vmodulos' }[name] : null) || name;
+  $$('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === padre));
+  if (name !== 'vmodulo') kw?.leave();
+  $('#con-comun').classList.toggle('hidden', !['conectar', 'vconectar'].includes(name));
+  if (name === 'vmodulos') vista();
+  store.set('tab_' + mundo, PADRE[name] ? padre : name);
   window.scrollTo(0, 0);
 }
+function vista() {
+  const can = elm && elm.isCan, k = kw?.ready();
+  $('#vm-kw').classList.toggle('hidden', !k); $('#vm-uds').classList.toggle('hidden', k || !can);
+  $('#vm-obd').classList.toggle('hidden', k || !elm || can); $('#vm-nada').classList.toggle('hidden', !!(k || elm));
+}
+function setMundo(m, tab) {
+  mundo = m; store.set('mundo', m);
+  document.body.dataset.mundo = m;
+  $$('[data-mundo]').forEach((b) => { if (b !== document.body) b.setAttribute('aria-selected', b.dataset.mundo === m); });
+  $$('.tabs').forEach((n) => n.classList.toggle('hidden', n.dataset.de !== m));
+  $$('[data-solo]').forEach((n) => n.classList.toggle('hidden', n.dataset.solo !== m));
+  $('#tab-averias h1').textContent = m === 'vag' ? 'Averías del motor' : 'Averías';
+  showTab(tab || store.get('tab_' + m, 'conectar'));
+}
+$$('.mundos button').forEach((b) => b.addEventListener('click', () => setMundo(b.dataset.mundo)));
 $$('.tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-ir]'); if (b) showTab(b.dataset.ir); });
+
+// Pregunta dentro de la app. No usa confirm() porque congelaría la conexión con el coche.
+function ask({ title, html = '', ok = 'Aceptar', cancel = 'Cancelar', danger = false }) {
+  const d = $('#dlg');
+  if (d.open) d.close('no');
+  $('#dlg-t').textContent = title; $('#dlg-b').innerHTML = html;
+  $('#dlg-si').textContent = ok; $('#dlg-si').className = danger ? 'danger' : 'primary';
+  $('#dlg-no').textContent = cancel; $('#dlg-no').classList.toggle('hidden', !cancel);
+  $('#dlg-no').onclick = () => d.close('no');
+  d.returnValue = 'no'; d.showModal();
+  return new Promise((r) => d.addEventListener('close', () => r(d.returnValue === 'si'), { once: true }));
+}
 
 // ---------- conexión ----------
 function compat() {
@@ -63,8 +100,8 @@ function compat() {
   ];
   $('#compat').innerHTML = '<b>En este navegador:</b> ' + items.map(([ok, n]) => `<span class="${ok ? 'ok' : 'bad'}">${ok ? '✔' : '✘'} ${n}</span>`).join(' · ') +
     (!ble || !ser ? '<p class="muted small" style="margin:6px 0 0">Usa Google Chrome (o Edge) actualizado en Android, Windows, Mac o Linux. En iPhone no funciona por limitación de Apple; prueba la app «Bluefy» para lectores BLE.</p>' : '');
-  if (!ble) $('[data-con=ble]').disabled = true;
-  if (!ser) { $('[data-con=bt]').disabled = true; $('[data-con=usb]').disabled = true; }
+  if (!ble) $$('[data-con=ble]').forEach((b) => { b.disabled = true; });
+  if (!ser) $$('[data-con=bt],[data-con=usb]').forEach((b) => { b.disabled = true; });
 }
 
 ['proto', 'baud', 'poll'].forEach((k) => {
@@ -76,7 +113,7 @@ function compat() {
 $$('[data-con]').forEach((b) => b.addEventListener('click', () => connect(b.dataset.con)));
 
 async function connect(kind) {
-  if (elm) await disconnect();
+  if (elm || kw?.ready()) await disconnect();
   transport = kind === 'ble' ? new BleTransport()
     : kind === 'demo' ? new DemoTransport()
     : kind === 'demovag' ? new DemoTransport(true)
@@ -85,7 +122,7 @@ async function connect(kind) {
   log('— Conectando por ' + transport.name + ' —');
   try {
     await transport.connect();
-    setEstado('Hablando con la moto…', 'busy');
+    setEstado('Hablando con el vehículo…', 'busy');
     const e = new Elm327(transport, log);
     transport.onClose(() => { if (elm === e) { elm = null; stopLive(); onDisconnected('Conexión perdida'); } });
     await e.init($('#cfg-proto').value);
@@ -96,12 +133,13 @@ async function connect(kind) {
     $('#info-con').innerHTML = `
       <div class="kv"><span>Conexión</span><b>${esc(transport.name)}</b></div>
       <div class="kv"><span>Lector</span><b>${esc(elm.version || '?')}</b></div>
-      <div class="kv"><span>Protocolo de la moto</span><b>${esc(elm.protocolName || '?')}</b></div>
+      <div class="kv"><span>Protocolo</span><b>${esc(elm.protocolName || '?')}</b></div>
       <div class="kv"><span>Batería</span><b>${volt ? volt.toFixed(1) + ' V' : '—'}</b></div>
       <div class="kv"><span>Datos disponibles</span><b>${[...elm.supported].filter((p) => PIDS[p]).length}</b></div>`;
     $('#btn-desconectar').classList.remove('hidden');
     buildPidChooser();
     toast('Conectado ✔');
+    if (mundo === 'vag') showTab('vmodulos');
   } catch (err) {
     console.error(err);
     await transport.close?.();
@@ -115,6 +153,7 @@ async function connect(kind) {
 
 async function disconnect() {
   stopLive();
+  await kw?.disconnect();
   const t = transport; elm = null; transport = null;
   await t?.close?.();
   onDisconnected('Sin conectar');
@@ -148,7 +187,7 @@ $('#btn-leer').addEventListener('click', async () => {
     const r = await readAllDtcs();
     const m = $('#mil'); m.classList.remove('hidden');
     m.innerHTML = r.mil && typeof r.mil === 'object'
-      ? `Testigo de avería: <b class="${r.mil.mil ? 'bad' : 'ok'}">${r.mil.mil ? 'ENCENDIDO' : 'apagado'}</b> · La moto dice que tiene <b>${r.mil.count}</b> avería(s) guardada(s)`
+      ? `Testigo de avería: <b class="${r.mil.mil ? 'bad' : 'ok'}">${r.mil.mil ? 'ENCENDIDO' : 'apagado'}</b> · Dice que tiene <b>${r.mil.count}</b> avería(s) guardada(s)`
       : 'No se pudo leer el estado del testigo.';
     const all = [...r.stored.map((c) => dtcHtml(c, 'stored')), ...r.pending.map((c) => dtcHtml(c, 'pending')), ...r.permanent.map((c) => dtcHtml(c, 'permanent'))];
     $('#lista-dtc').innerHTML = all.length ? all.join('') : '<div class="card ok">✔ No hay averías guardadas.</div>';
@@ -164,7 +203,7 @@ $('#btn-borrar').addEventListener('click', async () => {
   if (!confirm('¿Borrar las averías y apagar el testigo?\n\nHazlo con el contacto puesto y el motor PARADO. Si el fallo sigue, volverá a salir.')) return;
   try {
     const ok = await elm.clearDtcs();
-    toast(ok ? 'Averías borradas ✔' : 'La moto no confirmó el borrado');
+    toast(ok ? 'Averías borradas ✔' : 'El vehículo no confirmó el borrado');
     $('#btn-leer').click();
   } catch (e) { toast(e.message); }
 });
@@ -428,7 +467,7 @@ $('#form-cmd').addEventListener('submit', async (e) => {
   const c = $('#cmd').value.trim().toUpperCase();
   if (!c) return;
   if (!need()) return;
-  if (/^(04|14|2E|3[1-6B])/.test(c.replace(/\s/g, '')) && !confirm('Este comando puede BORRAR o ESCRIBIR datos en la moto. ¿Seguro?')) return;
+  if (/^(04|14|2E|3[1-6B])/.test(c.replace(/\s/g, '')) && !confirm('Este comando puede BORRAR o ESCRIBIR datos en el vehículo. ¿Seguro?')) return;
   $('#cmd').value = '';
   try { await elm.send(c, 10000); } catch (err) { log('✘ ' + err.message); }
 });
@@ -438,7 +477,11 @@ $$('[data-cmd]').forEach((b) => b.addEventListener('click', () => { $('#cmd').va
 compat();
 buildPidChooser();
 renderFuel();
-showTab(store.get('tab', 'conectar'));
 initUpdater({ toast, store });
 initVag({ getElm: () => elm, stopLive, toast, esc, store, sleep });
-initKw({ toast, esc, store, sleep, log, releasePort: () => (elm ? disconnect() : null) });
+kw = initKw({
+  $, $$, toast, esc, store, sleep, log, ask, download, showTab, vista,
+  release: () => (elm ? disconnect() : null),
+  onState: (on, txt) => { if (on) { setEstado(txt, 'on'); $('#btn-desconectar').classList.remove('hidden'); $('#info-con').classList.add('hidden'); } else onDisconnected('Sin conectar'); },
+});
+setMundo(mundo);

@@ -1,6 +1,20 @@
 {
-  "version": "1.3.0",
+  "version": "2.0.0",
   "notas": [
+    {
+      "version": "2.0.0",
+      "fecha": "28/12/2026",
+      "cambios": [
+        "Dos mundos separados, Moto y Grupo VAG, con solo cinco botones abajo",
+        "Coches antiguos con cable: escaneo completo con informe para compartir, y te dice qué averías son nuevas y cuáles ya no están",
+        "Más de 300 averías explicadas en español",
+        "Valores en vivo por bloques, con máximos y mínimos, gráfica y grabación",
+        "Prueba de actuadores, ajustes básicos, adaptación, codificación y acceso",
+        "Funciones guiadas: revisión, mandos, opciones del cierre, chequeo TDI, consumo e idioma del cuadro",
+        "Copia automática antes de cada cambio, con botón de restaurar",
+        "Lectura también de centralitas KWP2000"
+      ]
+    },
     {
       "version": "1.3.0",
       "fecha": "28/12/2026",

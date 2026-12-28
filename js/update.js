@@ -1,5 +1,5 @@
 // Pestaña "Actualizar": versión instalada, buscar e instalar nuevas versiones (service worker).
-export const APP_VERSION = '1.3.0';
+export const APP_VERSION = '2.0.0';
 
 export function initUpdater({ toast, store }) {
   const $ = (s) => document.querySelector(s);
@@ -13,7 +13,7 @@ export function initUpdater({ toast, store }) {
   const estado = (t) => { $('#ver-estado').textContent = t; };
   const showReady = (v) => {
     $('#btn-instalar-act').classList.remove('hidden');
-    $('#badge-act').classList.remove('hidden');
+    document.querySelectorAll('.badge').forEach((b) => b.classList.remove('hidden'));
     estado(`Hay una versión nueva${v ? ' (' + v + ')' : ''} lista para instalar.`);
   };
 

@@ -28,8 +28,7 @@ export function initVag({ getElm, stopLive, toast, esc, store, sleep }) {
     const elm = getElm();
     if (!elm) { toast('Primero conecta con el coche (pestaña Conectar)'); return null; }
     if (!VagScanner.compatible(elm)) {
-      $('#vag-res').innerHTML = `<div class="verdict">Esto es para coches del grupo VAG (VW, Audi, Seat, Skoda, Cupra) con CAN, más o menos de 2008 en adelante. El vehículo conectado usa <b>${esc(elm.protocolName || '?')}</b>, que no es compatible.<br>Si es un VAG antiguo, usa arriba «Coches antiguos» con el cable VAG-COM USB.</div>`;
-      $('#kw-card').open = true;
+      $('#vag-res').innerHTML = `<div class="verdict">Esto es para coches del grupo VAG (VW, Audi, Seat, Skoda, Cupra) con CAN, más o menos de 2008 en adelante. El vehículo conectado usa <b>${esc(elm.protocolName || '?')}</b>, que no es compatible.<br>Si es un VAG antiguo, usa el cable VAG-COM.</div>`;
       return null;
     }
     return elm;

@@ -92,3 +92,37 @@ canvas { width: 100%; display: block; margin-top: 8px; }
 .byte.changed { border-color: var(--accent); color: var(--accent); }
 code { font-family: ui-monospace, monospace; word-break: break-all; }
 .tabs button { font-size: .6rem; }
+
+/* ---------- dos mundos: Moto y Grupo VAG ---------- */
+body[data-mundo=vag] { --accent: #4db2ff; }
+button.primary { color: #06121c; }
+.top { gap: 10px; flex-wrap: wrap; padding: 8px 12px; }
+.brand span { font-size: .95rem; }
+.mundos { order: 3; width: 100%; display: grid; grid-template-columns: 1fr 1fr; background: var(--panel2); border-radius: 12px; padding: 3px; }
+.mundos button { border: 0; background: none; padding: 9px 6px; border-radius: 9px; color: var(--muted); font-weight: 600; }
+.mundos button[aria-selected=true] { background: var(--accent); color: #06121c; }
+@media (min-width: 640px) { .mundos { order: 0; width: auto; min-width: 280px; } }
+.tabs button { font-size: .72rem; padding: 9px 2px 7px; }
+.tabs button span { font-size: 1.25rem; line-height: 1.2; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.volver { border: 0; background: none; color: var(--accent); padding: 8px 0; margin-bottom: 2px; }
+.fila { display: flex; width: 100%; gap: 14px; align-items: center; text-align: left; background: var(--panel); padding: 14px; margin: 10px 0; }
+.fila .ico { font-size: 1.5rem; } .fila small { display: block; color: var(--muted); font-size: .85rem; font-weight: 400; } .fila > span:nth-child(2) { flex: 1; }
+.eleccion { border-left: 4px solid var(--accent); }
+.vacio { text-align: center; padding: 28px 16px; }
+.barra { height: 5px; background: var(--panel2); border-radius: 5px; overflow: hidden; margin: 8px 0; } .barra i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+.mod { display: flex; width: 100%; gap: 12px; align-items: center; text-align: left; background: var(--panel); margin: 8px 0; padding: 12px 14px; }
+.mod .dir { font: 700 1rem ui-monospace, monospace; color: var(--accent); min-width: 26px; }
+.mod .txt { flex: 1; min-width: 0; } .mod small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.num { font-size: .8rem; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: rgba(52,199,123,.18); color: var(--ok); white-space: nowrap; } .num.mal { background: rgba(255,90,95,.18); color: var(--bad); }
+.chips { display: flex; gap: 6px; overflow-x: auto; margin: 10px -16px; padding: 2px 16px; scrollbar-width: none; }
+.chips button { white-space: nowrap; border-radius: 99px; padding: 8px 14px; font-size: .9rem; } .chips button.on { background: var(--accent); color: #06121c; border-color: transparent; font-weight: 600; }
+.celdas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.celda { background: var(--panel2); border-radius: 10px; padding: 10px; border: 1px solid transparent; text-align: left; } .celda.on { border-color: var(--accent); }
+.celda .n { font-size: .78rem; color: var(--muted); min-height: 1.2em; } .celda .v { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; } .celda .u { font-size: .8rem; color: var(--muted); font-weight: 400; } .celda .mm { font-size: .72rem; color: var(--muted); }
+.grupo > .kv { border: 0; padding: 0 0 8px; }
+.inter { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); margin: 0; color: var(--text); }
+.inter input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--accent); }
+dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 16px; padding: 18px; width: min(440px, calc(100vw - 32px)); } dialog::backdrop { background: rgba(0,0,0,.6); }
+.fin { justify-content: flex-end; margin-top: 16px; } .grande { font-size: 1.2rem; font-weight: 700; }
+.nuevo { background: rgba(255,90,95,.18); color: var(--bad); }

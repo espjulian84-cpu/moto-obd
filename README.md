@@ -8,8 +8,10 @@ App web de diagnóstico OBD para moto (pensada para la Kymco DTX 360 125, sirve 
 - **En vivo**: revoluciones, temperatura, batería, acelerador, sondas lambda, mezcla, gasolina… con gráfica y grabación a CSV.
 - **Revisión**: lo lee todo, marca lo que está fuera de lo normal y genera un informe para descargar o compartir.
 - **Gasolina**: asistente para saber si el fallo del marcador es eléctrico o del sensor del depósito.
-- **VAG** (2008 en adelante): centralitas por CAN/UDS, codificación, adaptaciones y copias.
-- **VAG antiguos** (Ibiza 6L, Golf 4…): averías, aviso de revisión y mandos por KWP1281. Necesita cable USB KKL 409.1, en Android por WebUSB (chip FTDI o CH340, con OTG) o en ordenador por Web Serial; un ELM327 no sirve. Código en `js/kw1281.js` (protocolo y coche simulado) y `js/kwui.js`.
+- **Grupo VAG, de 2008 en adelante** (CAN/UDS con ELM327): averías por centralita, codificación, adaptaciones y copias.
+- **Grupo VAG, hasta 2008** (cable KKL 409.1): escaneo con informe, bloques de medida, actuadores, ajustes básicos, adaptación, codificación, acceso y funciones guiadas (revisión, mandos, cierre, chequeo TDI, consumo, idioma). En Android por WebUSB (chip FTDI o CH340, con OTG) y en ordenador por Web Serial.
+  - `js/kw1281.js`: cable, protocolos KWP1281 y KWP2000 y coche simulado. `js/kwdata.js`: fórmulas, averías y textos. `js/kwui.js`: pantallas.
+  - KWP2000 es solo lectura y borrado de averías. No se escribe en airbag ni inmovilizador, ni se toca el cuentakilómetros.
 - **Terminal**: comandos directos al lector.
 - **Actualizar**: versión instalada, buscar e instalar versiones nuevas, novedades y reinstalación forzada.
 
@@ -36,3 +38,6 @@ https://github.com/espjulian84-cpu/moto-obd/releases/latest/download/MotoDiag.ap
 La APK abre la app en Chrome a pantalla completa (Trusted Web Activity), que es lo que permite usar Bluetooth y USB.
 El contenido se actualiza solo desde la web; la APK casi nunca necesita reinstalarse.
 Para compilarla a mano: `gradle -p android assembleRelease` (necesita JDK 17 y el SDK de Android).
+
+## Créditos
+Ver [CREDITOS.md](CREDITOS.md).

@@ -19,7 +19,10 @@ export const KW_MODULES = [
 ];
 export const kwModule = (addr) => KW_MODULES.find((m) => m.addr === addr);
 
-const T = { CLEAR: 0x05, END: 0x06, FAULTS: 0x07, ACK: 0x09, NAK: 0x0A, AD_READ: 0x21, AD_TEST: 0x22, AD_SAVE: 0x2A, AD_RESP: 0xE6, ASCII: 0xF6, FAULT_RESP: 0xFC };
+const T = {
+  ACTUATOR: 0x04, CLEAR: 0x05, END: 0x06, FAULTS: 0x07, ACK: 0x09, NAK: 0x0A, CODING: 0x10, AD_READ: 0x21, AD_TEST: 0x22, BASIC: 0x28, GROUP: 0x29, AD_SAVE: 0x2A, LOGIN: 0x2B,
+  GROUP_HEAD: 0x02, AD_RESP: 0xE6, GROUP_RESP: 0xE7, RAW_RESP: 0xF4, ACT_RESP: 0xF5, ASCII: 0xF6, FAULT_RESP: 0xFC,
+};
 
 const now = () => performance.now();
 // Pausa precisa: duerme casi todo el rato y afina el final con espera activa
@@ -180,6 +183,8 @@ export const cableClass = () => (/Android/i.test(navigator.userAgent) && UsbLine
 
 export class KwTimeout extends Error { constructor() { super('La centralita no contesta'); this.name = 'KwTimeout'; } }
 export class KwOther extends Error {}
+export class KwBaud extends Error {}
+export class KwRefused extends Error { constructor() { super('La centralita no lo permite'); } }
 
 // Comprueba que el cable está vivo: con 12 V del coche, lo que se envía vuelve como eco
 export async function testCable(line) {
@@ -193,68 +198,46 @@ export async function testCable(line) {
 }
 
 // ---------- sesión con una centralita ----------
-export class Kw1281 {
-  constructor(line, log = () => {}) { this.line = line; this.log = log; this.counter = null; }
-
-  async connect(addr) {
-    const m = kwModule(addr) || { bauds: [9600, 10400] };
-    // Primero la velocidad habitual y luego la otra; en la segunda vuelta se contesta algo antes, por si el cable va lento
-    const tries = this.line.quick ? m.bauds.map((b) => [b, 25]) : [...m.bauds.map((b) => [b, 25]), [m.bauds[0], 12], [m.bauds[1], 12]];
-    let last;
-    for (const [baud, wait] of tries) {
-      try { await this._wake(parseInt(addr, 16), baud, wait); await this._ident(); return this; }
-      catch (e) {
-        this.log(`✘ ${addr} a ${baud}: ${e.message}`);
-        await this.line.close();
-        if (e instanceof KwOther || this.line.lost) throw e;
-        last = e;
-        await pause(700);
-      }
-    }
-    throw last;
+// Kw1281 y Kwp2000 tienen los mismos métodos; openSession() mira cuál habla la centralita y devuelve la adecuada.
+// Todas las órdenes van en cola y, cuando no hay ninguna, se mantiene viva la conexión.
+class Session {
+  constructor(line, addr, log) { this.line = line; this.addr = addr; this.log = log; this.q = Promise.resolve(); this.info = []; this.coding = null; this.wsc = 0; this.ref = ''; }
+  run(fn) {
+    clearTimeout(this.idle);
+    const p = this.q.then(async () => {
+      if (this.closed) throw new Error('La conexión con la centralita está cerrada');
+      try { return await fn(); } catch (e) { if (!(e instanceof KwRefused)) this._die(e); throw e; }
+    });
+    this.q = p.catch(() => {}).then(() => { if (!this.closed) { clearTimeout(this.idle); this.idle = setTimeout(() => this.run(() => this._ping()).catch(() => {}), this.gap); } });
+    return p;
   }
-
-  async _wake(addr, baud, wait) {
-    const L = this.line;
-    this.counter = null; this.info = []; this.coding = null; this.wsc = 0;
-    await L.open(baud);
-    this.log(`→ despertar ${h2(addr)} (5 baudios, luego ${baud})`, 'tx');
-    // 7 bits de dirección + paridad impar, del bit menos significativo al más
-    let v = addr & 0x7F, ones = 0;
-    for (let i = 0; i < 7; i++) ones += (v >> i) & 1;
-    if (ones % 2 === 0) v |= 0x80;
-    await L.setBreak(false);
-    let t = now() + 300;
-    const bits = [0]; for (let i = 0; i < 8; i++) bits.push((v >> i) & 1); bits.push(1);
-    let prev = 1;
-    for (const b of bits) {
-      await until(t);
-      if (b !== prev) await L.setBreak(!b);
-      prev = b; t += 200;
-    }
-    // La centralita contesta como pronto 60 ms después del bit de parada
-    await pause(20); L.clear();
-    let sync = 0, end = now() + 1500;
-    while (sync === 0) sync = await L.read(Math.max(1, end - now())); // salta ceros sueltos de los pulsos
-    if (sync !== 0x55) throw new Error(`sincronía ${h2(sync)} en vez de 55 (velocidad distinta)`);
-    const lsb = await L.read(500), msb = await L.read(500);
-    await pause(wait);
-    await this._put(~msb & 0xFF);
-    const kw = ((msb & 0x7F) << 7) + (lsb & 0x7F);
-    if (kw !== 1281) throw new KwOther(kw >= 2000 ? `usa otro protocolo (KWP${kw})` : `protocolo desconocido (${kw})`);
+  _die(e) { if (this.closed) return; this.closed = true; clearTimeout(this.idle); this.line.close(); this.log('✘ ' + this.addr + ': ' + e.message); this.onLost?.(e); }
+  async close() {
+    if (this.closed) return;
+    clearTimeout(this.idle);
+    await this.q; clearTimeout(this.idle);
+    if (this.closed) return;
+    this.closed = true;
+    try { await this._bye(); } catch {}
+    await this.line.close();
+    await pause(300);
   }
-
   async _put(b) {
     await this.line.write(b);
     const echo = await this.line.read(400);
     if (echo !== b) throw new Error(`eco incorrecto: envié ${h2(b)} y volvió ${h2(echo)}`);
   }
+}
+
+export class Kw1281 extends Session {
+  proto = 'KWP1281'; gap = 120; counter = null; headers = {};
+  can = { faults: true, groups: true, actuators: true, basic: true, adapt: true, coding: true, login: true };
+
   async _get(ack = true) {
     const b = await this.line.read(1200);
     if (ack) { await pause(1); await this._put(~b & 0xFF); }
     return b;
   }
-
   async receive() {
     const len = await this._get();
     if (len < 3) throw new Error('trama con longitud imposible');
@@ -269,7 +252,7 @@ export class Kw1281 {
   }
   async send(type, data = []) {
     if (type !== T.ACK) this.log('→ ' + [type, ...data].map(h2).join(' '), 'tx');
-    await pause(25);
+    await pause(this.fast ? 5 : 25);
     const bytes = [data.length + 3, this.counter, type, ...data];
     this.counter = (this.counter + 1) & 0xFF;
     for (const b of bytes) {
@@ -286,14 +269,13 @@ export class Kw1281 {
     while (true) {
       const b = await this.receive();
       if (b.type === T.ACK) return out;
-      if (b.type === T.NAK) throw new Error('la centralita ha rechazado la petición');
+      if (b.type === T.NAK) throw new KwRefused();
       out.push(b);
       await this.send(T.ACK);
     }
   }
-
-  async _ident() {
-    for (const b of await this.receiveAll()) {
+  _parseIdent(blocks) {
+    for (const b of blocks) {
       if (b.type !== T.ASCII) continue;
       if (b.data[0] === 0 && b.data.length >= 5) {
         const [, a, c, d, e] = b.data;
@@ -301,69 +283,225 @@ export class Kw1281 {
         this.wsc = ((c & 1) << 16) | (d << 8) | e;
       } else this.info.push(String.fromCharCode(...b.data.map((x) => x & 0x7F)));
     }
-    this.ref = this.info.join(' ').replace(/[^\x20-\x7E]/g, '').replace(/\s+/g, ' ').trim();
+    this.ref = this.info.join(' ').replace(/[^\x20-\x7E]/g, ' ').replace(/\s+/g, ' ').trim();
   }
-  keepAlive() { return this.send(T.ACK).then(() => this.receive()); }
+  async start() { this._parseIdent(await this.receiveAll()); }
+  async _ping() { await this.send(T.ACK); const r = await this.receive(); if (r.type !== T.ACK) throw new Error('respuesta inesperada'); }
+  _bye() { return this.send(T.END); }
 
-  async faults(clear = false) {
-    await this.send(clear ? T.CLEAR : T.FAULTS);
-    const list = [];
-    for (const b of await this.receiveAll()) {
-      if (b.type !== T.FAULT_RESP) continue;
-      for (let i = 0; i + 2 < b.data.length; i += 3) {
-        const code = (b.data[i] << 8) | b.data[i + 1], st = b.data[i + 2];
-        if (code === 0xFFFF && st === 0x88) continue; // «sin averías»
-        list.push({ code, tipo: st & 0x7F, intermitente: !!(st & 0x80) });
+  faults(clear = false) {
+    return this.run(async () => {
+      await this.send(clear ? T.CLEAR : T.FAULTS);
+      const list = [];
+      for (const b of await this.receiveAll()) {
+        if (b.type !== T.FAULT_RESP) continue;
+        for (let i = 0; i + 2 < b.data.length; i += 3) {
+          const code = (b.data[i] << 8) | b.data[i + 1], st = b.data[i + 2];
+          if (code === 0xFFFF && st === 0x88) continue; // «sin averías»
+          list.push({ code, tipo: st & 0x7F, intermitente: !!(st & 0x80) });
+        }
       }
-    }
-    return list;
+      return list;
+    });
   }
 
-  async _adapt(type, data) {
-    await this.send(type, data);
-    const r = await this.receive();
-    if (r.type !== T.AD_RESP || r.data.length < 3) return null;
-    if (r.data[0] !== data[0]) throw new Error('la centralita contestó sobre otro canal');
-    return (r.data[1] << 8) | r.data[2];
+  // Bloque de medida (o ajuste básico). Devuelve [{f,a,b,table}] o null si no existe.
+  // Algunas centralitas mandan primero una cabecera con los tipos y luego solo los valores.
+  group(n, basic = false) {
+    return this.run(async () => {
+      const key = (basic ? 'b' : 'g') + n;
+      for (let i = 0; i < 3; i++) {
+        await this.send(basic ? T.BASIC : T.GROUP, [n]);
+        const r = await this.receive();
+        if (r.type === T.NAK) return null;
+        if (r.type === T.ACK) return [];
+        if (r.type === T.GROUP_RESP) return chunk3(r.data);
+        if (r.type === T.GROUP_HEAD) {
+          const h = [];
+          for (let p = 0; p + 2 < r.data.length;) { const len = r.data[p + 2]; h.push({ f: r.data[p], a: r.data[p + 1], table: r.data.slice(p + 3, p + 3 + len) }); p += 3 + len; }
+          this.headers[key] = h; continue;
+        }
+        if (r.type === T.RAW_RESP) { const h = this.headers[key]; return h ? r.data.slice(0, h.length).map((b, j) => ({ ...h[j], b })) : r.data.map((b) => ({ f: 79, a: 0, b })); }
+        throw new Error('respuesta inesperada ' + h2(r.type));
+      }
+      return [];
+    });
   }
+
+  // Siguiente actuador: devuelve su número o null al terminar
+  actuator() {
+    return this.run(async () => {
+      await this.send(T.ACTUATOR, [0]);
+      const r = (await this.receiveAll()).find((b) => b.type === T.ACT_RESP);
+      if (!r || r.data.length < 2) return null;
+      const id = (r.data[0] << 8) | r.data[1];
+      return id === 1195 || id === 0 ? null : id; // 1195 = «fin»
+    });
+  }
+
+  _adapt(type, data) {
+    return this.run(async () => {
+      await this.send(type, data);
+      const r = await this.receive();
+      if (r.type !== T.AD_RESP || r.data.length < 3) return null;
+      if (r.data[0] !== data[0]) throw new Error('la centralita contestó sobre otro canal');
+      return (r.data[1] << 8) | r.data[2];
+    });
+  }
+  _wsc3() { return [(this.wsc >> 16) & 0xFF, (this.wsc >> 8) & 0xFF, this.wsc & 0xFF]; }
   adaptRead(ch) { return this._adapt(T.AD_READ, [ch]); }
   adaptTest(ch, v) { return this._adapt(T.AD_TEST, [ch, v >> 8, v & 0xFF]); }
-  adaptSave(ch, v) { return this._adapt(T.AD_SAVE, [ch, v >> 8, v & 0xFF, (this.wsc >> 16) & 0xFF, (this.wsc >> 8) & 0xFF, this.wsc & 0xFF]); }
+  adaptSave(ch, v) { return this._adapt(T.AD_SAVE, [ch, v >> 8, v & 0xFF, ...this._wsc3()]); }
 
-  async end() {
-    try { if (this.counter !== null) await this.send(T.END); } catch {}
-    await this.line.close();
+  code(value) {
+    return this.run(async () => {
+      const w = value * 2 + ((this.wsc >> 16) & 1);
+      await this.send(T.CODING, [w >> 8, w & 0xFF, (this.wsc >> 8) & 0xFF, this.wsc & 0xFF]);
+      const bl = await this.receiveAll();
+      this.info = []; this._parseIdent(bl);
+      return this.coding;
+    });
+  }
+  login(code) {
+    return this.run(async () => {
+      await this.send(T.LOGIN, [code >> 8, code & 0xFF, ...this._wsc3()]);
+      return (await this.receive()).type === T.ACK;
+    });
   }
 }
 
-// ---------- averías ----------
-const KW_DTC = {
-  532: 'Tensión de alimentación (B+)', 668: 'Tensión de a bordo, borne 30', 778: 'Sensor de ángulo de dirección (G85)',
-  1314: 'Centralita del motor: comunicación', 1317: 'Cuadro de instrumentos: comunicación',
-  1312: 'CAN de tracción: fallo de comunicación', 1336: 'CAN de confort: fallo de comunicación',
-  65535: 'Fallo interno de la centralita',
-};
-// Los códigos del motor tienen equivalencia directa con los P0xxx y P1xxx
-export function kwCode(code) {
-  const n5 = String(code).padStart(5, '0');
-  let p = null;
-  if (code > 16384 && code <= 17383) p = 'P0' + String(code - 16384).padStart(3, '0');
-  else if (code >= 17408 && code <= 18407) p = 'P' + (code - 16408);
-  return { n5, p, text: KW_DTC[code] || null };
+// KWP2000 por línea K: aquí solo se lee y se borran averías; no se escribe nada en la configuración
+export class Kwp2000 extends Session {
+  proto = 'KWP2000'; gap = 1500;
+  can = { faults: true, groups: true };
+  constructor(line, addr, log, kw) { super(line, addr, log); this.kw = kw; this.header = addr === '01' && kw === 2031 ? 0x10 : parseInt(addr, 16); }
+
+  async req(sid, data = [], timeout = 1500) {
+    const L = this.line, body = [sid, ...data];
+    await pause(60); L.clear();
+    const fr = [0x80 | body.length, this.header, 0xF1, ...body];
+    fr.push(fr.reduce((x, y) => x + y, 0) & 0xFF);
+    if (sid !== 0x3E) this.log('→ ' + body.map(h2).join(' '), 'tx');
+    for (const b of fr) { await this._put(b); await pause(5); }
+    for (let i = 0; i < 20; i++) {
+      const head = [await L.read(timeout)];
+      if (head[0] & 0x80) head.push(await L.read(300), await L.read(300));
+      let len = head[0] & 0x3F;
+      if (!len) { len = await L.read(300); head.push(len); }
+      const r = []; for (let j = 0; j < len; j++) r.push(await L.read(300));
+      if (await L.read(300) !== ([...head, ...r].reduce((x, y) => x + y, 0) & 0xFF)) throw new Error('suma de control incorrecta');
+      if (r[0] === 0x7F) { if (r[2] === 0x78) continue; this.log('← ' + r.map(h2).join(' '), 'rx'); throw new KwRefused(); }
+      if (r[0] !== (sid | 0x40)) throw new Error('respuesta inesperada ' + h2(r[0]));
+      if (sid !== 0x3E) this.log('← ' + r.map(h2).join(' '), 'rx');
+      return r.slice(1);
+    }
+    throw new KwTimeout();
+  }
+  async start() {
+    await pause(300); this.line.clear();
+    for (const m of [0x89, 0x81]) { try { await this.req(0x10, [m]); break; } catch (e) { if (!(e instanceof KwRefused)) throw e; } }
+    try {
+      const d = await this.req(0x1A, [0x9B]);
+      const txt = (x) => String.fromCharCode(...x.map((c) => (c >= 32 && c < 127 ? c : 32)));
+      this.ref = (d.length >= 27 ? txt(d.slice(1, 17)) + ' ' + txt(d.slice(27)) : txt(d.slice(1))).replace(/\s+/g, ' ').trim();
+      if (d.length >= 27) this.coding = (d[18] << 16) | (d[19] << 8) | d[20];
+    } catch (e) { if (!(e instanceof KwRefused)) throw e; }
+  }
+  _ping() { return this.req(0x3E).catch((e) => { if (!(e instanceof KwRefused)) throw e; }); }
+  async _bye() {}
+  faults(clear = false) {
+    return this.run(async () => {
+      if (clear) { await this.req(0x14, [0xFF, 0x00], 4000); await pause(200); }
+      const d = await this.req(0x18, [0x02, 0xFF, 0x00], 3000), off = d.length === 1 + d[0] * 3 ? 1 : 0, list = [];
+      for (let i = off; i + 2 < d.length; i += 3) if (d[i] | d[i + 1]) list.push({ code: (d[i] << 8) | d[i + 1], tipo: d[i + 2], kwp2000: true });
+      return list;
+    });
+  }
+  group(n) {
+    return this.run(async () => {
+      try {
+        const d = await this.req(0x21, [n]), c = chunk3(d.length % 3 === 1 ? d.slice(1) : d);
+        while (c.length && c.at(-1).f === 0x25) c.pop();
+        return c;
+      } catch (e) { if (e instanceof KwRefused) return null; throw e; }
+    });
+  }
+}
+const chunk3 = (d) => { const r = []; for (let i = 0; i + 2 < d.length; i += 3) r.push({ f: d[i], a: d[i + 1], b: d[i + 2] }); return r; };
+
+// Pulsos a 5 baudios con la dirección. Devuelve la palabra clave (1281, 20xx) con la línea ya lista para hablar.
+async function wake(L, addr, baud, wait, even, log) {
+  await L.open(baud);
+  log(`→ despertar ${h2(addr)} (5 baudios, luego ${baud})`, 'tx');
+  // 7 bits de dirección + paridad, del bit menos significativo al más
+  let v = addr & 0x7F, ones = 0;
+  for (let i = 0; i < 7; i++) ones += (v >> i) & 1;
+  if (ones % 2 === (even ? 1 : 0)) v |= 0x80;
+  await L.setBreak(false);
+  let t = now() + 300;
+  const bits = [0]; for (let i = 0; i < 8; i++) bits.push((v >> i) & 1); bits.push(1);
+  let prev = 1;
+  for (const b of bits) {
+    await until(t);
+    if (b !== prev) await L.setBreak(!b);
+    prev = b; t += 200;
+  }
+  // La centralita contesta como pronto 60 ms después del bit de parada
+  await pause(20); L.clear();
+  let sync = 0; const end = now() + 1200;
+  while (sync === 0) sync = await L.read(Math.max(1, end - now())); // salta ceros sueltos de los pulsos
+  if (sync !== 0x55) throw new KwBaud(`contesta, pero a otra velocidad (${h2(sync)})`);
+  const lsb = await L.read(500), msb = await L.read(500);
+  await pause(wait);
+  await L.write(~msb & 0xFF);
+  if (await L.read(400) !== (~msb & 0xFF)) throw new Error('eco incorrecto al despertar');
+  return ((msb & 0x7F) << 7) + (lsb & 0x7F);
+}
+
+// quick: para el escaneo; si no hay ninguna respuesta no insiste con otras velocidades
+export async function openSession(line, addr, log = () => {}, quick = false) {
+  const m = kwModule(addr) || { bauds: [9600, 10400] }, [b0, b1] = m.bauds;
+  const plan = [[b0, 25, false], [b1, 25, false], ...(quick ? [] : [[b0, 12, false], [b0, 25, true]])];
+  let last, silent = false;
+  for (const [baud, wait, even] of plan) {
+    if (silent && baud === b1) continue; // no contesta a nada: cambiar de velocidad no ayuda
+    try {
+      const kw = await wake(line, parseInt(addr, 16), baud, wait, even, log);
+      const s = kw === 1281 ? new Kw1281(line, addr, log) : kw >= 2000 ? new Kwp2000(line, addr, log, kw) : null;
+      if (!s) throw new KwOther(`usa un protocolo desconocido (${kw})`);
+      await s.start();
+      await s.run(async () => {}); // empieza a mantener viva la conexión
+      return s;
+    } catch (e) {
+      log(`✘ ${addr} a ${baud}: ${e.message}`);
+      await line.close();
+      if (e instanceof KwOther || line.lost) throw e;
+      last = e; silent = e instanceof KwTimeout;
+      if (silent && quick) break;
+      await pause(500);
+    }
+  }
+  throw last;
 }
 
 // ---------- Ibiza simulado (para probar sin coche) ----------
 // Se comporta como el cable con el coche al otro lado: eco, pulsos a 5 baudios y confirmación byte a byte.
 export class SimLine {
   constructor() {
-    this.rx = []; this.in = []; this.edges = []; this.gen = 0; this.quick = true;
+    this.rx = []; this.in = []; this.edges = []; this.gen = 0; 
     const a = (s) => [...s].map((c) => c.charCodeAt(0));
     const id = (...s) => s.map(a);
     this.mods = {
-      0x01: { baud: 10400, id: id('DEMO MOTOR  ', '1,9l TDI    '), wsc: [0, 0, 1, 0x19, 0x02], dtc: [[0x40, 0x64, 0x23]], ad: {} },
-      0x17: { baud: 10400, id: id('DEMO CUADRO ', 'KOMBIINSTR. '), wsc: [0, 0x01, 0x22, 0x19, 0x02], dtc: [], ad: { 2: 1 } },
-      0x46: { baud: 9600, id: id('DEMO CONFORT', 'Komfortger. '), wsc: [0, 0, 0x82, 0x19, 0x02], dtc: [[0x02, 0x14, 0x23 | 0x80]], ad: { 1: 0 } },
-      0x15: { baud: 9600, kw: 2000 },
+      0x01: { baud: 10400, id: id('DEMO MOTOR  ', '1,9l TDI    '), wsc: [0, 0, 1, 0x19, 0x02], dtc: [[0x46, 0x26, 0x23]], ad: {}, act: [0x04EE, 0x04F1, 0x04F2],
+        g: { 1: () => { this.rpm = 860 + Math.random() * 20; return [[1, 200, this.rpm / 40], [49, 40, 5.2 + Math.random() * 0.4], [34, 50, 141], [5, 10, 188]]; },
+          3: () => [[1, 200, this.rpm / 40], [49, 100, 32], [49, 100, 31 + Math.random() * 3], [2, 200, 230]], 4: () => [[1, 200, this.rpm / 40], [27, 50, 122], [34, 50, 141], [34, 20, 126]],
+          7: () => [[5, 10, 160], [0x25, 0, 0], [5, 10, 122], [5, 10, 188]], 10: () => [[49, 100, 32], [18, 100, 253], [18, 100, 255], [2, 200, 0]],
+          11: () => [[1, 200, this.rpm / 40], [18, 100, 254], [18, 100, 252 + Math.random() * 5], [23, 200, 90]], 13: () => [[51, 100, 127], [51, 100, 129], [51, 100, 126 + Math.random() * 3], [51, 100, 130]] } },
+      0x17: { baud: 10400, id: id('DEMO CUADRO ', 'KOMBIINSTR. '), wsc: [0, 0x01, 0x22, 0x19, 0x02], dtc: [], ad: { 2: 1, 3: 100, 4: 2, 9: 18230, 30: 128, 40: 151, 41: 402 }, act: [0x0296, 0x0295, 0x0298, 0x0297, 0x031E, 0x029A],
+        head: { 1: [[7, 100, []], [1, 200, []], [0x8D, 0, a('Aceite < min\x03Aceite OK')], [0x8C, 60, Array.from({ length: 17 }, (_, i) => i * 12)]] }, body: { 1: () => [0, 21, 1, 130] } },
+      0x46: { baud: 9600, id: id('6Q0959433E  ', '3H Komfortg.', 'DEMO        '), wsc: [0, 0, 0x82, 0x19, 0x02], login: 12345, dtc: [[0x02, 0x14, 0x23 | 0x80]], ad: { 1: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 1, 9: 1, 10: 1 }, act: [0x03A4, 0x03AB, 0x03D7], g: { 3: () => [[16, 255, 1], [16, 255, 1], [44, 0, 1], [8, 10, 1]] } },
+      0x44: { baud: 10400, kw: 2028, ref: '1J1909144M  DEMO DIRECCION', dtc: [[0x05, 0x16, 0x60]], g: { 1: () => [[6, 100, 125], [5, 10, 135]] } },
+      0x03: { baud: 10400, id: id('DEMO ABS    ', 'ABS 5.7     '), wsc: [0, 0, 0x02, 0x19, 0x02], dtc: [[0x01, 0x1D, 0x31]], ad: {}, g: { 1: () => [[7, 100, 0], [7, 100, 0], [7, 100, 0], [7, 100, 0]] } },
     };
   }
   async open(baud) { this.gen++; this.baud = baud; this.rx = []; this.in = []; this.edges = []; this.isOpen = true; }
@@ -407,7 +545,7 @@ export class SimLine {
     this._rx(0x55); this._rx(par(l)); this._rx(par(h));
     const get = async (t = 1500) => this._wait('in', 'wakeI', t, g);
     if (await get() !== (~par(h) & 0xFF)) return;
-    if (m.kw) return;
+    if (m.kw) return this._ecu2(m, g);
     let cnt = 1;
     const put = async (type, data = []) => {
       await pause(8);
@@ -437,7 +575,38 @@ export class SimLine {
         const v = type === T.AD_READ ? m.ad[d[0]] : (d[1] << 8) | d[2];
         if (type === T.AD_SAVE) { m.ad[d[0]] = v; m.saves = [...(m.saves || []), d]; }
         await put(T.AD_RESP, [d[0], v >> 8, v & 0xFF]);
-      } else await put(T.NAK);
+      } else if (type === T.GROUP || type === T.BASIC) {
+        const n = d[0];
+        if (m.head?.[n]) {
+          if (m.sent !== n) { m.sent = n; await put(T.GROUP_HEAD, m.head[n].flatMap(([f, x, tb]) => [f, x, tb.length, ...tb])); } else await put(T.RAW_RESP, m.body[n]());
+        } else if (m.g?.[n]) await put(T.GROUP_RESP, m.g[n]().flat().map((x) => Math.min(255, Math.max(0, Math.round(x)))));
+        else await put(T.NAK);
+      } else if (type === T.ACTUATOR) {
+        if (!m.act) { await put(T.NAK); continue; }
+        m.ai = (m.ai ?? -1) + 1;
+        const idn = m.act[m.ai];
+        if (idn === undefined) { m.ai = -1; await multi([]); } else await multi([[T.ACT_RESP, [idn >> 8, idn & 0xFF]]]);
+      } else if (type === T.CODING) { m.wsc = [0, ...d]; await multi([...m.id.map((x) => [T.ASCII, x]), [T.ASCII, m.wsc]]); }
+      else if (type === T.LOGIN) await put(((d[0] << 8) | d[1]) === m.login ? T.ACK : T.NAK);
+      else await put(T.NAK);
+    }
+  }
+  async _ecu2(m, g) {
+    this._rx(0x00 ^ 0xBB); // complemento de la dirección (se ignora)
+    const get = (t) => this._wait('in', 'wakeI', t, g);
+    while (g === this.gen) {
+      const f = [await get(6000)], len = f[0] & 0x3F;
+      while (f.length < len + 4) f.push(await get(300));
+      if ((f.slice(0, -1).reduce((x, y) => x + y, 0) & 0xFF) !== f.at(-1)) continue;
+      const [sid, p] = f.slice(3), sub = f[4];
+      let r = [0x7F, sid, 0x11];
+      if (sid === 0x10) r = [0x50, sub]; else if (sid === 0x3E) r = [0x7E];
+      else if (sid === 0x1A) { const t = m.ref.padEnd(26).split('').map((c) => c.charCodeAt(0)); r = [0x5A, 0x9B, ...t.slice(0, 16), 0x03, 0, 0x27, 0x74, 0, 0, 0, 0, 0, 0, ...t.slice(12)]; }
+      else if (sid === 0x18) r = [0x58, m.dtc.length, ...m.dtc.flat()]; else if (sid === 0x14) { m.dtc = []; r = [0x54, 0xFF, 0]; }
+      else if (sid === 0x21) r = m.g[sub] ? [0x61, sub, ...m.g[sub]().flat(), 0x25, 0, 0] : [0x7F, 0x21, 0x12];
+      const o = [0x80 | r.length, 0xF1, f[1], ...r];
+      await pause(25);
+      for (const b of [...o, o.reduce((x, y) => x + y, 0) & 0xFF]) this._rx(b);
     }
   }
 }

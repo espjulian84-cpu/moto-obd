@@ -1,10 +1,10 @@
 // Cambia VERSION en cada publicación (y en js/update.js y version.json) para que la app se actualice.
-const VERSION = '1.3.0';
+const VERSION = '2.0.0';
 const CACHE = 'motodiag-' + VERSION;
 const FILES = [
   './', 'index.html', 'manifest.json', 'css/app.css',
   'js/app.js', 'js/elm.js', 'js/dtc.js', 'js/transports.js', 'js/update.js', 'js/vag.js', 'js/vagui.js',
-  'js/kw1281.js', 'js/kwui.js',
+  'js/kw1281.js', 'js/kwui.js', 'js/kwdata.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 
