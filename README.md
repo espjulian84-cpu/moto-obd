@@ -8,6 +8,8 @@ App web de diagnóstico OBD para moto (pensada para la Kymco DTX 360 125, sirve 
 - **En vivo**: revoluciones, temperatura, batería, acelerador, sondas lambda, mezcla, gasolina… con gráfica y grabación a CSV.
 - **Revisión**: lo lee todo, marca lo que está fuera de lo normal y genera un informe para descargar o compartir.
 - **Gasolina**: asistente para saber si el fallo del marcador es eléctrico o del sensor del depósito.
+- **VAG** (2008 en adelante): centralitas por CAN/UDS, codificación, adaptaciones y copias.
+- **VAG antiguos** (Ibiza 6L, Golf 4…): averías, aviso de revisión y mandos por KWP1281. Necesita cable USB KKL 409.1, en Android por WebUSB (chip FTDI o CH340, con OTG) o en ordenador por Web Serial; un ELM327 no sirve. Código en `js/kw1281.js` (protocolo y coche simulado) y `js/kwui.js`.
 - **Terminal**: comandos directos al lector.
 - **Actualizar**: versión instalada, buscar e instalar versiones nuevas, novedades y reinstalación forzada.
 

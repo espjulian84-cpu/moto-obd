@@ -1,6 +1,18 @@
 {
-  "version": "1.2.0",
+  "version": "1.3.0",
   "notas": [
+    {
+      "version": "1.3.0",
+      "fecha": "28/12/2026",
+      "cambios": [
+        "VAG: modo para coches antiguos (Ibiza 6L, Golf 4, Polo 9N…) con cable VAG-COM KKL, en el móvil (con adaptador OTG) o en el ordenador",
+        "Quitar el aviso de revisión",
+        "Emparejar los mandos del cierre centralizado",
+        "Leer y borrar averías por centralita en coches antiguos",
+        "Demo de Ibiza para probarlo sin coche",
+        "Corregido: la app se recargaba sola la primera vez que se abría"
+      ]
+    },
     {
       "version": "1.2.0",
       "fecha": "01/12/2026",

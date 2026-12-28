@@ -1,5 +1,5 @@
 // Pestaña "Actualizar": versión instalada, buscar e instalar nuevas versiones (service worker).
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.3.0';
 
 export function initUpdater({ toast, store }) {
   const $ = (s) => document.querySelector(s);
@@ -45,7 +45,7 @@ export function initUpdater({ toast, store }) {
 
   $('#btn-buscar-act').addEventListener('click', () => check(true));
   $('#btn-instalar-act').addEventListener('click', () => {
-    if (reg?.waiting) { reg.waiting.postMessage('SKIP_WAITING'); estado('Instalando…'); }
+    if (reg?.waiting) { refreshing = false; reg.waiting.postMessage('SKIP_WAITING'); estado('Instalando…'); }
     else location.reload();
   });
   $('#btn-forzar').addEventListener('click', async () => {
@@ -59,7 +59,8 @@ export function initUpdater({ toast, store }) {
 
   if (!('serviceWorker' in navigator)) { estado('Este navegador no permite actualizaciones automáticas.'); loadNotes(); return; }
 
-  let refreshing = false;
+  // En la primera visita no se recarga: cortaría una conexión recién hecha
+  let refreshing = !navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (refreshing) return; refreshing = true; location.reload();
   });

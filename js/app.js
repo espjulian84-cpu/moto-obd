@@ -3,6 +3,7 @@ import { Elm327, PIDS, sleep } from './elm.js';
 import { describeDtc } from './dtc.js';
 import { initUpdater } from './update.js';
 import { initVag } from './vagui.js';
+import { initKw } from './kwui.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -440,3 +441,4 @@ renderFuel();
 showTab(store.get('tab', 'conectar'));
 initUpdater({ toast, store });
 initVag({ getElm: () => elm, stopLive, toast, esc, store, sleep });
+initKw({ toast, esc, store, sleep, log, releasePort: () => (elm ? disconnect() : null) });

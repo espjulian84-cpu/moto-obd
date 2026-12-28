@@ -119,6 +119,28 @@
   <!-- VAG -->
   <section id="tab-vag" class="tab">
     <h1>Grupo VAG</h1>
+    <details id="kw-card" class="card">
+      <summary>Coches antiguos (hasta 2008 aprox.) con cable USB</summary>
+      <p class="small muted">Ibiza 6L, León 1, Golf 4, Polo 9N, Fabia 1, A3 8L… Necesita un cable VAG-COM sencillo (KKL 409.1), enchufado al móvil Android con un adaptador OTG o a un ordenador, siempre con Chrome. Un lector Bluetooth ELM327 no sirve para esto.</p>
+      <p class="small">Enchufa el cable al coche y al móvil u ordenador, y pon el contacto con el motor parado.</p>
+      <div class="row wrap">
+        <button id="kw-usb" class="primary">🔌 Conectar cable</button>
+        <button id="kw-demo">🧪 Demo Ibiza</button>
+        <span id="kw-state" class="small muted">Sin conectar</span>
+      </div>
+      <div class="row wrap">
+        <button id="kw-scan" disabled>Leer averías</button>
+        <button id="kw-service" disabled>Quitar aviso de revisión</button>
+      </div>
+      <label>¿Cuántos mandos tienes en total?
+        <select id="kw-nkeys"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+      </label>
+      <button id="kw-keys" disabled>Emparejar mandos</button>
+      <p class="small muted">Solo empareja los botones de abrir y cerrar. No toca el inmovilizador ni sirve para llaves nuevas sin codificar.</p>
+      <div id="kw-prog" class="muted small"></div>
+      <div id="kw-out"></div>
+      <p class="aviso small">Mantén la pantalla encendida con la app a la vista mientras trabaja y no quites el contacto. Si no conecta en Windows: Administrador de dispositivos → Puertos → el cable → Opciones avanzadas → «Temporizador de latencia» a 1 ms.</p>
+    </details>
     <p class="muted small">VW, Audi, Seat, Skoda y Cupra con CAN (aprox. 2008 en adelante, sobre todo MQB: Golf 7/8, León 3/4, Octavia 3/4, Ibiza 6F, Polo AW, A3 8V…). Averías, codificación y adaptaciones de cada centralita.</p>
     <div class="card">
       <h2>1 · Escanear centralitas</h2>
